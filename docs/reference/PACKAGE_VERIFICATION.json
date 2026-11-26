@@ -1,0 +1,34 @@
+{
+  "verificationDateKST": "2026-11-26",
+  "scope": "Current packaged files after album, relative-feature, eraGroup and artist naming changes",
+  "counts": {
+    "performances": 5082,
+    "compositions": 479,
+    "artists": 49,
+    "composers": 16,
+    "axyCases": 10
+  },
+  "uniquePrimaryKeys": true,
+  "foreignKeysValid": true,
+  "eraGroupsMatchComposition": true,
+  "allAlbumNamesPresent": true,
+  "allRelativeArraysHaveFiveValues": true,
+  "all25410RelativeValuesMatchRecomputedWorkMedians": true,
+  "allRelativeSignsMatchRoundedValues": true,
+  "csvEmbeddingEqualsNPZE": true,
+  "npzAllIDsAndEraMatchCSVRowOrder": true,
+  "allEmbeddingArraysFinite64Dimensions": true,
+  "missingYouTubeTimelineValues": {
+    "clipStartSeconds": 519,
+    "clipEndSeconds": 519,
+    "fullDurationSeconds": 519
+  },
+  "youtubeMatchStatusCounts": {
+    "matched_auto": 4120,
+    "review_required": 443,
+    "failed": 54,
+    "video_unavailable": 465
+  },
+  "relativeObservedTimeCoverageBelowHalf": 51,
+  "filesVerifiedAgainstSHA256SUMS": true
+}
