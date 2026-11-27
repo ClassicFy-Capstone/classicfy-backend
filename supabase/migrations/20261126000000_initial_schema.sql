@@ -83,7 +83,7 @@ CREATE TABLE public.user_era_embedding (
     "userID" uuid NOT NULL REFERENCES public.user_profile ("userID"),
     "eraGroup" text NOT NULL,
     "embedding" extensions.vector(64),
-    "abInitialEmbedding" extensions.vector(64) NOT NULL,
+    "abInitialEmbedding" extensions.vector(64),
     "updatedAt" timestamptz,
     PRIMARY KEY ("userID", "eraGroup"),
     CONSTRAINT user_era_embedding_era_group_check CHECK (
@@ -127,8 +127,7 @@ GRANT SELECT ON TABLE
     public.user_explored_work
 TO authenticated;
 
-GRANT INSERT ("performanceID", "userID") ON public.user_like TO authenticated;
-GRANT DELETE ON public.user_like TO authenticated;
+-- Likes are changed only by the backend, together with requestVersion.
 GRANT INSERT ON public.user_explored_work TO authenticated;
 GRANT DELETE ON public.user_explored_work TO authenticated;
 
@@ -153,12 +152,6 @@ CREATE POLICY user_profile_select_own ON public.user_profile
 
 CREATE POLICY user_like_select_own ON public.user_like
     FOR SELECT TO authenticated
-    USING ((SELECT auth.uid()) = "userID");
-CREATE POLICY user_like_insert_own ON public.user_like
-    FOR INSERT TO authenticated
-    WITH CHECK ((SELECT auth.uid()) = "userID");
-CREATE POLICY user_like_delete_own ON public.user_like
-    FOR DELETE TO authenticated
     USING ((SELECT auth.uid()) = "userID");
 
 CREATE POLICY user_era_embedding_select_own ON public.user_era_embedding
