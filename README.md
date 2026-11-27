@@ -1,40 +1,35 @@
 # ClassicFy Backend & Database
 
-ClassicFy의 Supabase PostgreSQL 데이터베이스와 향후 AWS에서 실행할 FastAPI 백엔드를 관리하는 저장소입니다. 추천 정책은 백엔드에서 관리합니다. Android 앱(Kotlin + Jetpack Compose)과 AI 모델 개발 저장소는 이 저장소의 범위에 포함되지 않습니다.
+Supabase PostgreSQL의 음악 카탈로그와 FastAPI 조회 서버를 관리합니다. 초기 스키마 생성과 카탈로그 적재·검증이 완료되었습니다. 현재 DB 카탈로그는 작곡가 16개, 연주자 49개, 작품 479개, 자동 매칭된 연주 4,120개입니다. 원본 연주 5,082개 중 `matched_auto`만 적재했습니다.
 
-## 현재 확정된 범위
+`src/classicfy_backend/`에는 설정, 읽기 전용 DB 연결, SQL Repository, 응답 모델, 라우터가 있습니다. `scripts/load/`는 기존 적재 코드이며 API 실행에 사용하지 않습니다. `tests/`에는 DB 없는 API 계약 테스트와 격리된 PostgreSQL용 SQL 테스트가 있습니다.
 
-- 데이터베이스: Supabase PostgreSQL Pro. `pgvector` 0.8.2는 `extensions` 스키마에서 활성화되어 있습니다.
-- 음악 원천 데이터: 작품 479개, 원본 Performance 5,082개. 서비스 DB에는 YouTube 매칭이 정상인 Performance만 적재할 예정입니다.
-- 현재 ERD의 테이블: `composer`, `artist`, `composition`, `performance`, `user_profile`, `user_like`, `user_era_embedding`, `user_explored_work` (8개).
-- AI Embedding: 시대별 64차원. 저장 방식과 컬럼 정의는 ERD 및 AI 자료 확인 후 결정합니다.
-- 이번 범위에서 A/B 원본 선택 이력, 추천 결과 이력, 만족·불만족, Re-ranking, 앱 내부 Evaluation 테이블은 만들지 않습니다.
+## 로컬 실행
 
-## 디렉터리 구조
+Python 3.12가 필요합니다. 개발 환경에서 다음을 실행합니다.
 
-```text
-.
-├── AGENTS.md                    # 개발 규칙과 안전 수칙
-├── README.md                    # 프로젝트 개요와 구조
-├── docs/
-│   └── db-setup-plan.md         # 테이블 생성·CSV 적재의 단계별 계획
-├── supabase/
-│   └── migrations/              # 승인된 ERD를 바탕으로 작성할 SQL 마이그레이션
-├── scripts/
-│   ├── load/                    # CSV 전처리·적재 스크립트
-│   └── validate/                # 데이터와 적재 결과 검증 코드
-├── src/
-│   └── classicfy_backend/       # 향후 FastAPI 애플리케이션
-├── tests/                       # 적재·검증·API 테스트
-└── data/
-    ├── raw/                     # 원본 입력 자료, 기본적으로 Git 제외
-    └── staging/                 # 전처리 중간 산출물, Git 제외
+```bash
+python -m venv .venv
+.venv/bin/python -m pip install -e '.[test]'
 ```
 
-현재는 각 코드 디렉터리만 마련했습니다. SQL 마이그레이션, 적재 스크립트, FastAPI 구현은 아직 없습니다. `data/raw/`와 `data/staging/`은 로컬 작업용이며 입력 자료와 생성 산출물은 기본적으로 Git에 포함하지 않습니다.
+서버 측 환경 변수 `CLASSICFY_DATABASE_URL`에 **PostgreSQL 접속 문자열**을 설정합니다. `.env.example`에는 변수 이름만 있습니다. 실제 `.env`는 Git에서 제외됩니다. Supabase `service_role` JWT 키는 PostgreSQL 접속 문자열이 아닙니다. 운영 DB 연결은 별도 승인된 작업에서만 수행합니다.
 
-## 시작 전 필요한 자료
+```bash
+export CLASSICFY_DATABASE_URL='postgresql://...'
+.venv/bin/uvicorn classicfy_backend.main:app --host 127.0.0.1 --port 8000
+```
 
-실제 ERD(각 테이블의 컬럼, 자료형, 키, 관계, 제약 조건 포함), 음악·아티스트·작곡가 데이터 파일 및 필드 설명, YouTube 매칭 판정 자료, 시대별 Embedding 파일과 작품·사용자 연결 기준이 필요합니다. 현재 저장소에는 이 자료가 없습니다. 자료를 검토하기 전에는 테이블 컬럼이나 자료형을 확정하지 않습니다.
+Swagger UI: <http://127.0.0.1:8000/docs> · OpenAPI JSON: <http://127.0.0.1:8000/openapi.json>
 
-테이블 생성 및 CSV 적재 순서는 [DB 설정 계획](docs/db-setup-plan.md)에 정리했습니다. 이 저장소의 변경 작업에는 [AGENTS.md](AGENTS.md)를 적용합니다.
+DB 설정이 없어도 `GET /health`는 동작합니다. 카탈로그 API는 DB 설정 또는 연결이 없으면 503을 반환합니다. API 인증과 Supabase Auth는 아직 구현하지 않았으므로 로컬 또는 통제된 개발 환경에서만 사용하고 인터넷에 공개 배포하지 마세요. DB 역할에는 카탈로그 조회 권한이 필요합니다.
+
+## 테스트
+
+```bash
+.venv/bin/python -m pytest -q
+```
+
+기본 실행은 운영 자격 증명 없이 계약 테스트를 실행하고 SQL 테스트는 건너뜁니다. SQL 테스트는 **pgvector를 사용할 수 있는 폐기 가능한 로컬 PostgreSQL DB**를 준비한 뒤 `CLASSICFY_TEST_DATABASE_URL`에 루프백 주소의 접속 문자열을 지정하여 실행합니다. 테스트는 초기 마이그레이션에서 네 카탈로그 테이블 정의를 읽어 해당 DB에 생성·삭제하고, `extensions` 스키마와 `vector` 확장을 준비하므로 전용 빈 DB에서만 실행합니다. 테스트는 운영 CSV를 적재하지 않습니다.
+
+API 요청·응답, 오류, 검색 규칙과 Android 연동 지침은 [카탈로그 API 문서](docs/catalog-api.md)를 참고하세요. 기존 DB 적재 절차는 [적재 문서](scripts/load/README.md)에 있습니다.
