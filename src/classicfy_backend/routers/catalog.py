@@ -2,6 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
+from classicfy_backend.auth import get_current_user
 from classicfy_backend.config import Settings
 from classicfy_backend.repositories.catalog import CatalogRepository
 from classicfy_backend.schemas.catalog import (
@@ -11,9 +12,12 @@ from classicfy_backend.schemas.catalog import (
 router = APIRouter(
     prefix="/api/v1",
     tags=["catalog"],
+    dependencies=[Depends(get_current_user)],
     responses={
+        401: {"model": ErrorResponse, "description": "Invalid or missing access token"},
+        403: {"model": ErrorResponse, "description": "Anonymous users are not allowed"},
         500: {"model": ErrorResponse, "description": "Internal server error"},
-        503: {"model": ErrorResponse, "description": "Catalog database unavailable"},
+        503: {"model": ErrorResponse, "description": "Database or authentication unavailable"},
     },
 )
 

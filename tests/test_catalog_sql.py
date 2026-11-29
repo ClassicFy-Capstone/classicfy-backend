@@ -18,10 +18,11 @@ from psycopg.rows import dict_row
 from classicfy_backend.config import Settings
 from classicfy_backend.db import DatabaseQueryError, read_connection
 from classicfy_backend.main import app
+from conftest import AUTH_HEADERS
 
 
-@pytest.fixture(scope="module")
-def sql_client():
+@pytest.fixture
+def sql_client(mock_auth):
     url = os.environ.get("CLASSICFY_TEST_DATABASE_URL")
     if not url:
         pytest.skip("isolated CLASSICFY_TEST_DATABASE_URL not configured")
@@ -69,7 +70,7 @@ def sql_client():
             ("r5", "s5", None, None, None, "c5", "a1", "romantic_impressionist", None, None, None, None),
             ("r0", "s0", None, None, None, "c1", "a1", "romantic_impressionist", None, None, None, None),
         ])
-    yield TestClient(app)
+    yield TestClient(app, headers=AUTH_HEADERS)
     try:
         with psycopg.connect(url) as connection:
             for table in ("performance", "composition", "artist", "composer"):
