@@ -1,6 +1,6 @@
 # 음악 카탈로그 조회 API (개발용)
 
-기본 경로는 `/api/v1`입니다. 서버는 인증을 구현하지 않았습니다. 로컬 또는 통제된 개발 환경에서만 사용하고 운영 인터넷에 공개하지 마세요. Android에는 PostgreSQL 접속 문자열을 넣지 말고 API로만 조회하세요. Swagger UI는 `/docs`에서 볼 수 있습니다.
+기본 경로는 `/api/v1`입니다. 카탈로그 API 4개는 `Authorization: Bearer <ACCESS_TOKEN>`으로 Supabase Auth 인증이 필요합니다. `/health`는 인증 없이 접근합니다. Android에는 PostgreSQL 접속 문자열을 넣지 말고 API로만 조회하세요. Swagger UI는 `/docs`에서 볼 수 있습니다. 인증 설정과 사용법은 [인증·프로필 문서](auth-api.md)를 참고하세요.
 
 ## 엔드포인트
 
@@ -71,9 +71,11 @@ GET /api/v1/performances/performance_example
 | 상태 | 의미 |
 | --- | --- |
 | 200 | 정상 조회, 빈 검색 결과, 또는 존재하는 작품의 빈 연주 목록 |
+| 401 | 토큰 누락·잘못된 인증 헤더·유효하지 않은 토큰. `WWW-Authenticate: Bearer` 포함 |
+| 403 | 익명 Auth 사용자 |
 | 404 | 작품 또는 연주를 찾지 못함 (`{"detail":"Composition not found"}` 등) |
 | 422 | 잘못된 검색 변수 또는 경로 변수 |
-| 503 | DB 설정 누락 또는 연결 실패 (`{"detail":"Catalog database unavailable"}`) |
+| 503 | DB 설정 누락·연결 실패 (`{"detail":"Catalog database unavailable"}`) 또는 Auth 장애·검증 불가 (`{"detail":"Authentication service unavailable"}`) |
 | 500 | 내부 오류 (`{"detail":"Internal server error"}`) |
 
 DB 오류 응답에는 SQL, 비밀번호, 접속 문자열, Stack Trace를 포함하지 않습니다. 요청마다 연결을 열고 조회를 읽기 전용 반복 읽기 트랜잭션에서 실행하며 연결·커서를 자동 종료합니다. 연결 제한 시간은 5초, SQL 실행 제한 시간은 5초입니다.

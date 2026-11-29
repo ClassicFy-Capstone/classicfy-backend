@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from classicfy_backend.main import app
 from classicfy_backend.routers.catalog import get_repository
+from conftest import AUTH_HEADERS
 
 
 COMPOSITIONS = [
@@ -51,11 +52,11 @@ class FakeRepository:
 
 
 @pytest.fixture
-def api():
+def api(mock_auth):
     repository = FakeRepository()
     app.dependency_overrides[get_repository] = lambda: repository
     try:
-        yield TestClient(app), repository
+        yield TestClient(app, headers=AUTH_HEADERS), repository
     finally:
         app.dependency_overrides.clear()
 
@@ -115,19 +116,20 @@ def test_openapi_has_five_get_routes(api):
     client, _ = api
     schema = client.get("/openapi.json").json()
     paths = schema["paths"]
-    assert len(paths) == 5
-    assert all("get" in value for value in paths.values())
+    catalog_and_health = {path: value for path, value in paths.items() if not path.startswith("/api/v1/users/")}
+    assert len(catalog_and_health) == 5
+    assert all("get" in value for value in catalog_and_health.values())
     search = paths["/api/v1/compositions"]["get"]
     parameters = {item["name"]: item["schema"] for item in search["parameters"]}
     assert parameters["q"]["anyOf"][0]["maxLength"] == 100
     assert parameters["limit"]["minimum"] == 1
     assert parameters["limit"]["maximum"] == 100
     assert parameters["offset"]["minimum"] == 0
-    assert set(search["responses"]) == {"200", "422", "500", "503"}
+    assert set(search["responses"]) == {"200", "401", "403", "422", "500", "503"}
     for path in (
         "/api/v1/compositions/{compositionID}",
         "/api/v1/compositions/{compositionID}/performances",
         "/api/v1/performances/{performanceID}",
     ):
-        assert set(paths[path]["get"]["responses"]) == {"200", "404", "422", "500", "503"}
+        assert set(paths[path]["get"]["responses"]) == {"200", "401", "403", "404", "422", "500", "503"}
     assert schema["components"]["schemas"]["HealthResponse"]["properties"]["status"]["const"] == "ok"

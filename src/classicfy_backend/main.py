@@ -1,14 +1,17 @@
 from typing import Literal
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from classicfy_backend.db import DatabaseQueryError, DatabaseUnavailable
 from classicfy_backend.routers.catalog import router as catalog_router
+from classicfy_backend.routers.users import router as users_router
 
-app = FastAPI(title="ClassicFy Catalog API", version="0.1.0")
+app = FastAPI(title="ClassicFy API", version="0.2.0")
 app.include_router(catalog_router)
+app.include_router(users_router)
 
 
 class HealthResponse(BaseModel):
@@ -28,6 +31,13 @@ async def database_unavailable(_request: Request, _exc: DatabaseUnavailable) -> 
 @app.exception_handler(DatabaseQueryError)
 async def database_query_error(_request: Request, _exc: DatabaseQueryError) -> JSONResponse:
     return JSONResponse(status_code=500, content={"detail": "Internal server error"})
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    # Do not echo submitted values (including forbidden token/metadata fields).
+    errors = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 
 @app.middleware("http")
