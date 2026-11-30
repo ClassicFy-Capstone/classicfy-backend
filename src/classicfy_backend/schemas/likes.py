@@ -1,0 +1,49 @@
+from datetime import datetime, timezone
+from typing import Annotated, Self
+
+from pydantic import AfterValidator, AwareDatetime, BaseModel, Field, model_validator
+
+from classicfy_backend.schemas.catalog import EraGroup
+
+
+def as_utc(value: datetime) -> datetime:
+    return value.astimezone(timezone.utc)
+
+
+UTCDatetime = Annotated[AwareDatetime, AfterValidator(as_utc)]
+
+
+class LikeMutationResponse(BaseModel):
+    performanceID: str
+    isLiked: bool
+    changed: bool
+    createdAt: UTCDatetime | None
+
+    @model_validator(mode="after")
+    def check_timestamp(self) -> Self:
+        if self.isLiked != (self.createdAt is not None):
+            raise ValueError("Liked responses require a timestamp; cancellations require null")
+        return self
+
+
+class LikedPerformance(BaseModel):
+    performanceID: str
+    compositionID: str
+    compositionTitle: str | None
+    composerID: str
+    composerName: str | None
+    artistID: str
+    artistName: str | None
+    eraGroup: EraGroup
+    createdAt: UTCDatetime
+
+
+class LikeListResponse(BaseModel):
+    items: list[LikedPerformance]
+    total: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def check_total(self) -> Self:
+        if self.total != len(self.items):
+            raise ValueError("Total must match the number of items")
+        return self
