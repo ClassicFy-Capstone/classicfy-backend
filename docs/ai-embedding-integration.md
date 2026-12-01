@@ -102,7 +102,13 @@ Mock AI(`httpx.MockTransport`)와 격리 PostgreSQL(Docker, 루프백 `127.0.0.1
 
 ## 7. 실제 AI·Supabase 통합 검증 전 확인 사항
 
-> 실제 Supabase + Mock AI 통합 검증(STEP 4-A) 결과는 [`ai-embedding-supabase-verification.md`](ai-embedding-supabase-verification.md)를 참고한다. 실제 AI 서버 연동은 아직 미검증이다.
+> **검증 상태 요약** (개발 환경 기준, 운영 상태가 아님)
+> - 격리 PostgreSQL + Mock AI 자동화 테스트(이 문서 6절).
+> - 실제 Supabase + **Mock AI** 통합 검증(STEP 4-A): [`ai-embedding-supabase-verification.md`](ai-embedding-supabase-verification.md). 장애·재시도 검증은 이 Mock 결과만 있다.
+> - **실제 AI 서버** 검증(STEP 4-B, SSH 터널 경유): API 계약, 독립 기준 계산과의 일치, Backend 연동, 실제 Supabase 종단간(43개 항목 통과). [`ai-embedding-real-server-verification.md`](ai-embedding-real-server-verification.md)
+> - 아직 미검증: 운영 네트워크 경로·인증, 실제 AI 서버 장애·재시도, 부하, A/B Cold Start 결합 종단간, 추천 품질. 알고리즘 세부 해석(동시각 정렬, A/B 혼합식 등)은 팀 확인이 필요하다.
+>
+> 아래 목록은 실제 AI 서버 검증 이후에도 **운영 배포 전**에 확인할 사항이다.
 
 - 실제 AI 서버의 응답이 이 계약(특히 시대 합집합 규칙, `abWeight`, 64차원, L2 norm 허용오차 0.001, `computedAt` UTC)과 일치하는지. 응답에 추가 필드가 있어도 무시한다.
 - `CLASSICFY_AI_SERVER_URL`의 인증·TLS 요구 여부(현재 인증 헤더 없음).
