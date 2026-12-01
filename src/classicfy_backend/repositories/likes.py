@@ -48,13 +48,14 @@ def get_performance_era(connection, performance_id: str) -> EraGroup:
     return validated_era(row["eraGroup"], row["compositionEraGroup"])
 
 
-def increase_version(connection, user_id: UUID) -> None:
+def increase_version(connection, user_id: UUID) -> int:
     result = connection.execute(
         '''UPDATE public.user_profile SET "requestVersion" = "requestVersion" + 1
            WHERE "userID" = %s RETURNING "requestVersion"''', (user_id,),
     ).fetchone()
     if result is None:
         raise DatabaseQueryError
+    return result["requestVersion"]
 
 
 class LikeRepository:
@@ -72,8 +73,9 @@ class LikeRepository:
                    RETURNING "performanceID", "createdAt"''', (performance_id, user_id),
             ).fetchone()
             changed = row is not None
+            version = None
             if changed:
-                increase_version(connection, user_id)
+                version = increase_version(connection, user_id)
             else:
                 row = connection.execute(
                     '''SELECT "performanceID", "createdAt" FROM public.user_like
@@ -83,6 +85,7 @@ class LikeRepository:
             if row is None:
                 raise DatabaseQueryError
             result = LikeMutationResponse.model_validate({**row, "isLiked": True, "changed": changed})
+            result._request_version = version
         return result
 
     def delete(self, user_id: UUID, performance_id: str) -> LikeMutationResponse:
@@ -93,8 +96,9 @@ class LikeRepository:
                 '''DELETE FROM public.user_like WHERE "userID" = %s AND "performanceID" = %s
                    RETURNING "performanceID"''', (user_id, performance_id),
             ).fetchone()
+            version = None
             if deleted is not None:
-                increase_version(connection, user_id)
+                version = increase_version(connection, user_id)
                 if flags[ERA_COLD_START_INDEX[era]] == 0:
                     # Validate and count from one statement snapshot. The profile
                     # lock serializes taste writers, not concurrent catalog edits.
@@ -125,6 +129,7 @@ class LikeRepository:
             result = LikeMutationResponse(
                 performanceID=performance_id, isLiked=False, changed=deleted is not None, createdAt=None,
             )
+            result._request_version = version
         return result
 
     def list(self, user_id: UUID) -> LikeListResponse:

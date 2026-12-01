@@ -21,6 +21,8 @@ python -m venv .venv
 
 Swagger UI: <http://127.0.0.1:8000/docs> · OpenAPI JSON: <http://127.0.0.1:8000/openapi.json>
 
+선택 환경 변수 `CLASSICFY_AI_SERVER_URL`을 설정하면 좋아요의 실제 변경 후 AI 서버의 시대별 사용자 Embedding 계산이 예약됩니다(미설정 시 비활성). 단일 Uvicorn Worker 전제이며 자세한 내용은 `docs/ai-embedding-integration.md`를 참고하세요.
+
 설정이 없어도 `GET /health`는 동작합니다. 나머지 API는 `Authorization: Bearer <ACCESS_TOKEN>`을 요구하며 Supabase Auth 서버의 사용자 조회로 매 요청을 검증합니다. 인증 성공 후 DB 설정 또는 연결이 없으면 503을 반환합니다. DB 역할에는 카탈로그·프로필 조회 및 프로필 생성·닉네임 수정 권한이 필요합니다. 현재 DB 접속 방식은 개발 검증용이며 배포 전 최소 권한 DB 역할을 별도로 확정해야 합니다.
 
 ## 테스트
