@@ -64,6 +64,8 @@ PUT/DELETE 좋아요 ──COMMIT──▶ result.changed? ──▶ scheduler.n
 | `AI_MAX_CONCURRENCY` | 2 (전체 동시 AI 요청) |
 
 - 사용자별 asyncio Task 1개가 debounce → 계산 → 재시도를 순서대로 수행하므로 **사용자별 AI 요청은 최대 1개**이고, 종료 처리가 새 작업의 상태를 지우는 경쟁이 없다. 전체 동시 요청은 Semaphore로 제한한다.
+- 전체 동시 요청 슬롯을 기다리는 동안(최초 시도·재시도 모두) 더 새로운 실제 변경이 등록되면 슬롯 획득 직후 이를 확인하고, 슬롯을 점유한 채 기다리지 않고 반환한 뒤 마지막 변경 기준으로 debounce를 다시 수행한다.
+- 처리 중 예기치 않은 예외가 나면 그 Version만 `failed_version`으로 기록하고(재시도·재등록 없음) 이미 등록된 더 높은 Version은 추가 이벤트 없이 계속 처리한다.
 - 실행 중 새 변경이 오면 진행 중 요청을 취소하지 않고 `latest_version`만 갱신한다. 종료 후 최신 Snapshot으로 다시 계산한다.
 - 이벤트 Version이 이미 등록된 값(`latest_version`)이거나 이미 처리한 값(`done_version`) 이하이면 무시한다. 역순 도착·중복 이벤트가 debounce를 초기화하거나 불필요한 계산을 만들지 않는다.
 - **재시도 대상**: 연결 오류, Timeout, 429, 5xx, 일시적 DB 읽기·저장 오류. **재시도 안 함**: 422·기타 4xx, 비JSON, 응답 계약 위반(UUID·Version·시대·벡터·메타데이터), 저장 데이터 오류. 재시도마다 Snapshot을 새로 읽는다. 재시도 대기 중 더 새로운 실제 변경이 오면 이전 재시도를 버리고 새 작업(재시도 횟수 초기화)으로 대체한다.
@@ -91,12 +93,12 @@ Mock AI(`httpx.MockTransport`)와 격리 PostgreSQL(Docker, 루프백 `127.0.0.1
 | 파일 | 개수 | 내용 |
 |---|---|---|
 | `tests/test_ai_contract.py` | 63 | 요청 형태, 벡터·UUID·Version·시대·`computedAt`·메타데이터·`abWeight` 위반, 순서 무관, 같은 작품 복수 연주 |
-| `tests/test_embedding_scheduler.py` | 22 | debounce, 역순·중복 이벤트, 스레드 안전, 사용자 독립, 실행 중 변경, 빈 Snapshot 중·후 변경, 사용자별 1개·전체 2개 제한, 재시도·소진·재개, 종료 |
+| `tests/test_embedding_scheduler.py` | 26 | debounce, 역순·중복 이벤트, 스레드 안전, 사용자 독립, 실행 중 변경, 빈 Snapshot 중·후 변경, 슬롯 대기 중 변경(최초·재시도), 예기치 않은 예외 후 최신 Version, 사용자별 1개·전체 2개 제한, 재시도·소진·재개, 종료 |
 | `tests/test_embedding_service.py` | 30 | HTTP 오류 분류, 서비스 흐름, 재시도 시 새 Snapshot, 소진 후 저장 없음, HTTP Client 정리 |
 | `tests/test_embedding_trigger.py` | 7 | COMMIT 후 changed일 때만 예약, 실패·중복·GET·인증 실패 무예약, 예약 실패 무영향, lifespan |
 | `tests/test_embedding_sql.py` | 25 | 실제 DB: Snapshot, UPSERT, `abInitialEmbedding` 보존, Version 불변, 오래된 응답 차단, 전체 Rollback, 잠금 대기 후 재확인, AI 통신 중 Transaction·잠금 미유지, 종단간 시나리오 |
 
-결과(2026-12-01, Windows PowerShell, Docker PostgreSQL 16 + pgvector 0.8.7): 신규 147개, 전체 **381 passed, 0 failed, 0 skipped, 1 warning**(기존 Starlette/httpx deprecation). 기존 기준 234개는 모두 유지되었고 기존 테스트를 삭제·완화하지 않았다.
+결과(2026-12-01, Windows PowerShell, Docker PostgreSQL 16 + pgvector 0.8.7): 신규 151개, 전체 **385 passed, 0 failed, 0 skipped, 1 warning**(기존 Starlette/httpx deprecation). 기존 기준 234개는 모두 유지되었고 기존 테스트를 삭제·완화하지 않았다.
 
 ## 7. 실제 AI·Supabase 통합 검증 전 확인 사항
 

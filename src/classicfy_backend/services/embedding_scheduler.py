@@ -140,6 +140,10 @@ class EmbeddingScheduler:
         while True:
             try:
                 async with self.semaphore:
+                    if state.latest_version > target:
+                        # A newer real change arrived while waiting for a slot (first attempt
+                        # or retry). Give up the slot and debounce again; never wait while holding it.
+                        return
                     self.active += 1
                     self.max_active = max(self.max_active, self.active)
                     try:
@@ -160,6 +164,12 @@ class EmbeddingScheduler:
             except PermanentEmbeddingError as exc:
                 state.failed_version = target
                 logger.error("permanent embedding failure user=%s version=%s: %s", user_id, target, exc)
+                return
+            except Exception:
+                # Unexpected bug while processing `target`: fail only that version (not retried,
+                # not re-registered). A newer registered version is still processed by the caller.
+                state.failed_version = target
+                logger.exception("unexpected embedding failure user=%s version=%s", user_id, target)
                 return
             if outcome.status == "gone":
                 state.done_version = max(state.done_version, target)

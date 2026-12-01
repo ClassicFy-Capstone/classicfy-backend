@@ -351,3 +351,118 @@ def test_event_arriving_after_an_empty_result_starts_a_new_job():
         await settle(scheduler)
         assert service.calls == [(USER_A, 5), (USER_A, 6)]
     run(scenario)
+
+
+class GatedService:
+    """Per-user gates and call times, to hold the global concurrency slot deterministically."""
+
+    def __init__(self):
+        self.db_version = {}
+        self.gates = {}
+        self.calls = []            # (user, version, loop time)
+        self.fail_once = set()
+
+    async def process(self, user_id):
+        version = self.db_version.get(user_id, 0)
+        self.calls.append((user_id, version, asyncio.get_running_loop().time()))
+        gate = self.gates.get(user_id)
+        if gate is not None:
+            await gate.wait()
+        if user_id in self.fail_once:
+            self.fail_once.discard(user_id)
+            raise TransientEmbeddingError("x")
+        return ProcessOutcome("stored", version)
+
+
+def run_gated(scenario, **overrides):
+    async def main():
+        service = GatedService()
+        scheduler = EmbeddingScheduler(settings(**overrides), service, FakeHttp())
+        await scheduler.start()
+        try:
+            await scenario(scheduler, service)
+        finally:
+            await scheduler.stop()
+    asyncio.run(main())
+
+
+DEBOUNCE_TOLERANCE = 0.03  # Windows timer resolution
+
+
+def test_change_while_waiting_for_a_global_slot_gets_a_fresh_debounce_window():
+    async def scenario(scheduler, service):
+        loop = asyncio.get_running_loop()
+        service.gates[USER_B] = asyncio.Event()           # B occupies the only slot
+        service.db_version.update({USER_A: 1, USER_B: 1})
+        scheduler.notify(USER_B, 1)
+        while not service.calls:
+            await asyncio.sleep(0.01)
+        scheduler.notify(USER_A, 1)
+        await asyncio.sleep(0.6)                          # A's debounce is over; A waits for the slot
+        assert [call[0] for call in service.calls] == [USER_B]
+        service.db_version[USER_A] = 2
+        scheduler.notify(USER_A, 2)                       # new real change while queued
+        changed_at = loop.time()
+        service.gates[USER_B].set()                       # slot released right after the change
+        await settle(scheduler)
+        a_calls = [call for call in service.calls if call[0] == USER_A]
+        assert [call[1] for call in a_calls] == [2]       # one calculation with the latest version
+        assert a_calls[0][2] >= changed_at + 0.3 - DEBOUNCE_TOLERANCE, "started before the new quiet period elapsed"
+    run_gated(scenario, ai_debounce_seconds=0.3, ai_max_concurrency=1)
+
+
+def test_change_while_a_retry_waits_for_a_global_slot_gets_a_fresh_debounce_window():
+    async def scenario(scheduler, service):
+        loop = asyncio.get_running_loop()
+        service.fail_once.add(USER_A)
+        service.db_version.update({USER_A: 1, USER_B: 1})
+        scheduler.notify(USER_A, 1)                       # fails at once, then waits 0.8s to retry
+        await asyncio.sleep(0.1)
+        service.gates[USER_B] = asyncio.Event()
+        scheduler.notify(USER_B, 1)                       # B takes the slot during A's retry wait
+        await asyncio.sleep(1.2)                          # A's retry delay is over; A waits for the slot
+        assert [call[0] for call in service.calls].count(USER_A) == 1
+        service.db_version[USER_A] = 2
+        scheduler.notify(USER_A, 2)
+        changed_at = loop.time()
+        service.gates[USER_B].set()
+        await settle(scheduler)
+        a_calls = [call for call in service.calls if call[0] == USER_A]
+        assert [call[1] for call in a_calls] == [1, 2]    # no stale retry of v1, one calc of v2
+        assert a_calls[1][2] >= changed_at + 0.2 - DEBOUNCE_TOLERANCE, "retry skipped the quiet period"
+    run_gated(scenario, ai_debounce_seconds=0.2, ai_max_concurrency=1, ai_retry_delays_seconds=(0.8,))
+
+
+def test_unexpected_error_on_an_old_version_does_not_lose_the_newer_registered_version():
+    async def scenario(scheduler, service):
+        service.gate = asyncio.Event()
+        service.db_version[USER_A] = 1
+        service.script = [RuntimeError("bug")]
+        scheduler.notify(USER_A, 1)
+        await asyncio.wait_for(service.entered.wait(), 5)
+        service.db_version[USER_A] = 2
+        scheduler.notify(USER_A, 2)                       # registered while v1 is in flight
+        service.gate.set()
+        await settle(scheduler)                           # no further events are sent
+        assert service.calls == [(USER_A, 1), (USER_A, 2)]
+        assert scheduler.status(USER_A).done_version == 2
+        assert scheduler.status(USER_A).failed_version is None
+    run(scenario)
+
+
+def test_unexpected_error_marks_only_that_version_failed_without_retrying_it():
+    async def scenario(scheduler, service):
+        service.db_version[USER_A] = 1
+        service.script = [RuntimeError("bug")]
+        scheduler.notify(USER_A, 1)
+        await settle(scheduler)
+        assert scheduler.status(USER_A).failed_version == 1 and scheduler.status(USER_A).task is None
+        scheduler.notify(USER_A, 1)
+        scheduler.ensure_current(USER_A, 1)               # same version: never re-registered
+        await asyncio.sleep(0.15)
+        assert len(service.calls) == 1
+        service.db_version[USER_A] = 2
+        scheduler.notify(USER_A, 2)                       # a higher version resumes normal work
+        await settle(scheduler)
+        assert service.calls[-1] == (USER_A, 2) and scheduler.status(USER_A).done_version == 2
+    run(scenario)
