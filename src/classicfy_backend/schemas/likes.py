@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Annotated, Self
 
-from pydantic import AfterValidator, AwareDatetime, BaseModel, Field, model_validator
+from pydantic import AfterValidator, AwareDatetime, BaseModel, Field, PrivateAttr, model_validator
 
 from classicfy_backend.schemas.catalog import EraGroup
 
@@ -18,6 +18,8 @@ class LikeMutationResponse(BaseModel):
     isLiked: bool
     changed: bool
     createdAt: UTCDatetime | None
+    # Internal only (never serialized): requestVersion committed by this change.
+    _request_version: int | None = PrivateAttr(default=None)
 
     @model_validator(mode="after")
     def check_timestamp(self) -> Self:

@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, Request
@@ -5,12 +6,30 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from classicfy_backend.config import Settings
 from classicfy_backend.db import DatabaseQueryError, DatabaseUnavailable
 from classicfy_backend.routers.catalog import router as catalog_router
 from classicfy_backend.routers.likes import router as likes_router
 from classicfy_backend.routers.users import router as users_router
+from classicfy_backend.services.embedding_service import build_scheduler
 
-app = FastAPI(title="ClassicFy API", version="0.2.0")
+
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    # In-process AI embedding scheduler; None (disabled) when no AI server is configured.
+    scheduler = build_scheduler(Settings())
+    application.state.embedding_scheduler = scheduler
+    if scheduler is not None:
+        await scheduler.start()
+    try:
+        yield
+    finally:
+        application.state.embedding_scheduler = None
+        if scheduler is not None:
+            await scheduler.stop()
+
+
+app = FastAPI(title="ClassicFy API", version="0.2.0", lifespan=lifespan)
 app.include_router(catalog_router)
 app.include_router(users_router)
 app.include_router(likes_router)
