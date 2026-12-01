@@ -2,7 +2,9 @@
 
 작성일: 2026-11-30 (Asia/Seoul).
 
-초기 구현, 독립 Review 수정 전·직후, 사용자 최종 검증 결과를 구분하여 기록합니다. **최종 결과는 사용자 실행 기준 234 passed, 0 failed, 0 skipped, 1 warning이며 테스트 통과율은 100%입니다.** 2026-11-30 Windows PowerShell/Docker 격리 PostgreSQL에서 검증했습니다. 자세한 명령과 결과는 마지막의 **사용자 최종 검증 결과** 절을 참고하세요. 과거 Codex 실행의 SQL skip 기록은 중간 검증 이력이며 최종 결과가 아닙니다.
+실제 Supabase 통합 검증 결과 반영일: 2026-12-01 (Asia/Seoul). 검증 수행일 자체는 별도로 전달되지 않았으므로 이 날짜는 문서 갱신일입니다.
+
+초기 구현, 독립 Review 수정 전·직후, 격리 PostgreSQL 자동화 테스트, 실제 Supabase 통합 검증을 구분하여 기록합니다. **사용자 실행 기준 자동화 테스트는 234 passed, 0 failed, 0 skipped, 1 warning이며, 실제 Supabase 통합 검증은 계획된 15개 시나리오 모두 통과했습니다.** 자동화 테스트는 2026-11-30 Windows PowerShell/Docker 격리 PostgreSQL에서 수행했습니다. 실제 Supabase 검증도 사용자가 PowerShell 및 Supabase SQL Editor로 직접 수행했으며 테스트 데이터 정리를 완료했습니다. 자세한 결과는 **사용자 최종 검증 결과** 및 **실제 Supabase 통합 검증 — 사용자 수행 결과** 절을 참고하세요. 과거 Codex 실행의 SQL skip 기록은 중간 검증 이력입니다. 이번 문서 작업에서 Codex가 테스트를 재실행하거나 실제 Supabase에 접속한 것은 아닙니다.
 
 ## 시작 환경과 범위
 
@@ -161,9 +163,9 @@ SQL 테스트는 **61개에서 71개로 증가**했습니다. 기존 61개를 �
 
 기존 버전 Lifecycle, 정상 잔여 좋아요, 세 시대 혼합 배열, Embedding 삭제/보존, NULL 시각, 동시성, 오류 주입 rollback, RLS 및 API 검증 범위는 유지합니다. 테스트 시대 기대 순서는 구현 매핑에서 자동 파생하지 않고 요청 명세의 세 코드를 직접 정의했습니다.
 
-### CHECK-01 — 미해결 팀 계약 확인
+### CHECK-01 — Review 당시 대기 및 이후 팀 합의 완료
 
-매핑 baroque=0, classical_transition=1, romantic_impressionist=2는 변경하지 않았습니다. 현재 저장소 문서와 요청 사이의 명시적 충돌은 발견하지 못했습니다. **Android·AI 등 외부 팀 전체의 실제 배열 순서 합의는 독립 확인되지 않았습니다.** 팀 합의 확인은 PR 병합 전 남은 작업이며 최종 테스트 통과만으로 일치한다고 판단하지 않습니다.
+Review 당시에는 매핑 baroque=0, classical_transition=1, romantic_impressionist=2의 외부 팀 전체 합의가 확인 대기였으며 테스트 성공만으로 계약 일치를 확정하지 않았습니다. 이후 사용자가 2026-11-30 해당 순서와 값 0=미완료, 1=완료의 팀 합의 완료를 확인하여 **CHECK-01을 해결**했습니다. PR #7 본문에도 완료 상태를 반영한 뒤 병합했습니다. 구현 매핑은 변경하지 않았습니다.
 
 ### 수정 직후 Codex 중간 실행 결과
 
@@ -194,7 +196,7 @@ git diff --check
 
 이번 Review에서 변경한 파일은 repositories/likes.py, tests/test_likes_sql.py, docs/likes-api.md, docs/likes-implementation-report.md 네 개입니다. 작업 시작/종료 파일 해시 비교에서 이 네 파일만 변경되었고 삭제 파일이 없음을 확인했습니다. 기존 미커밋 나머지 파일은 보존했습니다. 브랜치 feat/likes-request-version과 HEAD 4c63005를 유지하고 commit·push·PR·merge는 하지 않았습니다. Git working tree는 기존과 동일하게 tracked 수정 2개·untracked 신규 8개이고 staged 변경은 없습니다. 기존 API Endpoint/Request/Response, auth.py, db.py, Router/Schema/시대 매핑 및 Migration은 변경하지 않았습니다. 최종 Git/공백 검사도 통과했습니다.
 
-## 사용자 최종 검증 결과
+## 사용자 최종 검증 결과 — 격리 PostgreSQL 자동화 테스트
 
 ### 검증 환경 및 결과 출처
 
@@ -264,15 +266,148 @@ Backend 2단계의 기존 122개를 유지하고 Backend 3단계에서 112개를
 
 FINDING-01~06의 코드/문서 검토 및 관련 테스트 검증은 모두 완료되었습니다. Android 문서 보완, 남은 좋아요 시대 오류의 안전한 500 및 전체 트랜잭션 rollback, 사용자 격리, NULLS LAST와 NULL 시각 거부, 메타데이터 독립성, 재등록 시각 보존/갱신, L2 단위 테스트 벡터를 반영한 상태로 전체 검증을 통과했습니다. 기존 기능·동시성·데이터 정합성·로컬 Auth stand-in 기반 RLS/직접 쓰기 제한의 검증 범위를 유지했습니다. 기존 API 계약, Migration 및 DB Schema는 변경하지 않았습니다.
 
-### 남은 확인 사항과 해석 범위
+### 현재 확인 상태와 해석 범위
 
-- **CHECK-01:** baroque=0, classical_transition=1, romantic_impressionist=2에 대한 외부 팀 전체 합의는 여전히 독립 확인 대기입니다. PR 병합 전에 확인해야 하며 테스트 성공을 팀 계약 확인으로 대신하지 않습니다.
-- **실제 Supabase:** Likes API, 실제 Access Token 기반 사용자별 RLS 및 직접 쓰기 제한은 이후 STEP에서 검증할 예정입니다. Docker 격리 DB 결과를 실제 운영 환경 검증으로 해석하지 않습니다.
+- **CHECK-01:** 사용자가 배열 순서와 값 의미의 팀 합의 완료를 확인했고, PR #7 병합 전에 해결 처리했습니다.
+- **실제 Supabase:** 이후 사용자가 Likes API, 실제 Access Token 기반 사용자 격리·RLS, 직접 쓰기 제한과 Embedding 정책을 포함한 15개 시나리오를 모두 검증했습니다. 아래 실제 환경 절에 별도로 기록하며 Docker 격리 DB 자동화 결과와 혼동하지 않습니다.
 - **AI 연동:** Backend 4단계의 AI 서버 호출, Debounce, Embedding 계산 및 응답 버전 비교 저장은 이번 구현에 포함되지 않습니다.
 - **서비스 Evaluation:** 이번 결과는 소프트웨어 기능·동시성·데이터 정합성 검증입니다. 추천 알고리즘 정확도, 사용자 만족도 또는 User Study 결과를 뜻하지 않습니다.
 
-### 최종 보고서 갱신 범위
+### 자동화 테스트 결과 보고서 갱신 당시 범위
 
 이번 갱신에서는 docs/likes-implementation-report.md 한 파일만 수정했습니다. 초기 구현 내용과 독립 Review 이력, 수정 전/직후 중간 결과를 보존하면서 사용자 최종 검증 결과와 현재 검증 상태를 갱신했습니다. README, API 문서, Python·테스트 코드, Migration, 의존성은 수정하지 않았습니다. 문서 변경이므로 pytest는 재실행하지 않았으며 문서 공백 및 파일 변경 범위를 확인했습니다.
 
 기존 미커밋 변경사항을 보존하고 feat/likes-request-version 및 기준 HEAD 4c63005를 유지합니다. Working tree는 tracked 수정 2개·untracked 신규 8개이며 staged 변경은 없습니다. 실제 Supabase 접속, DB 데이터 변경, Docker 컨테이너 변경, Git commit·push·PR·merge는 수행하지 않았습니다.
+
+## PR #7 병합 및 CHECK-01 완료
+
+구현 Commit은 `fc4a6a84bc363f4fe95feb1549bd4e7cfbfd442f`입니다. 팀원 승인과 미해결 Review/충돌 여부를 확인하고, 사용자의 CHECK-01 팀 합의 완료 확인을 근거로 PR 본문을 갱신했습니다. [PR #7](https://github.com/ClassicFy-Capstone/classicfy-backend/pull/7)은 기존 PR #6과 동일한 merge commit 방식으로 병합했습니다.
+
+병합 Commit은 `0f6510d4009a7f719bb74d523d47b54661de529b`이며 로컬 main을 origin/main으로 fast-forward 동기화했습니다. 병합된 파일 트리가 검증한 구현 Commit과 동일함을 확인했습니다. 당시 로컬·원격 작업 브랜치는 유지했고 코드·Migration·DB 추가 변경이나 테스트 재실행은 하지 않았습니다.
+
+확정한 isEraColdStart 매핑은 다음과 같습니다. 각 원소의 **0은 A/B 미완료, 1은 완료**입니다.
+
+| Python index | 시대 |
+| --- | --- |
+| 0 | baroque |
+| 1 | classical_transition |
+| 2 | romantic_impressionist |
+
+## 실제 Supabase 통합 검증 — 사용자 수행 결과
+
+### 결과 출처와 환경
+
+아래 결과는 **사용자가 직접 PowerShell의 실제 API 응답과 Supabase SQL Editor 조회를 근거로 확인하여 전달한 결과**입니다. 이번 문서 갱신에서 Codex가 실제 Supabase 테스트를 재수행한 결과가 아닙니다. 기존 Docker 격리 PostgreSQL의 234개 자동화 테스트와 별개의 통합 검증입니다.
+
+| 항목 | 환경 |
+| --- | --- |
+| OS / Shell | Windows / PowerShell 5.1 |
+| Python | 3.12.10 |
+| FastAPI / Uvicorn | 0.165.0 / 0.54.0 |
+| psycopg / httpx | 3.3.9 / 0.29.0 |
+| DB | 실제 ClassicFy Supabase PostgreSQL |
+| 인증 | 실제 Supabase Auth Access Token, 기존 테스트 계정 A/B |
+| Backend | 로컬 FastAPI Backend |
+
+실제 계정 UUID·이메일, Token·비밀번호·환경 변수 값·DB 접속 문자열은 기록하지 않습니다. 아래 계정 표시는 A/B 별칭만 사용합니다.
+
+### 계획된 15개 시나리오
+
+| ID | 검증 항목 | 결과 |
+| --- | --- | --- |
+| T01 | 실제 Supabase 인증 | Pass |
+| T02 | 최초 좋아요 등록 | Pass |
+| T03 | 중복 좋아요 등록 | Pass |
+| T04 | 좋아요 목록 조회 | Pass |
+| T05 | 최초 좋아요 취소 | Pass |
+| T06 | 중복 좋아요 취소 | Pass |
+| T07 | 존재하지 않는 연주 요청 | Pass |
+| T08 | 인증 없는 요청 | Pass |
+| T09 | 사용자 데이터 격리 | Pass |
+| T10 | 실제 RLS | Pass |
+| T11 | 좋아요 직접 DB 쓰기 제한 | Pass |
+| T12 | 미완료 시대 Embedding 삭제 | Pass |
+| T13 | 완료 시대 Embedding 보존 | Pass |
+| T14 | 다른 시대 및 사용자 Embedding 보존 | Pass |
+| T15 | 테스트 데이터 정리 | Pass |
+
+### Likes Lifecycle 및 requestVersion
+
+| 작업 | HTTP | changed | requestVersion |
+| --- | --- | --- | --- |
+| 초기 상태 | - | - | 0 |
+| 최초 PUT | 201 | true | 1 |
+| 중복 PUT | 200 | false | 1 |
+| GET | 200 | - | 1 |
+| 최초 DELETE | 200 | true | 2 |
+| 중복 DELETE | 200 | false | 2 |
+
+중복 PUT은 최초 createdAt을 유지했고, DELETE 응답의 createdAt은 null이었습니다. 존재하지 않는 performanceID의 PUT·DELETE는 404, 인증 없는 GET·PUT·DELETE는 401을 반환했습니다. 비정상 요청 이후 DB 상태가 유지됨을 확인했습니다.
+
+### 실제 RLS 및 사용자 권한
+
+두 사용자의 Backend 좋아요 목록이 격리되었고, 동일 연주에도 사용자별 독립 등록·취소가 가능했습니다. user_like는 본인 데이터 조회 및 타인 데이터 조회 차단을 확인했습니다. user_profile과 user_era_embedding은 본인 조회 및 A→B/B→A 양방향 타인 조회 차단을 확인했습니다. RLS로 타인 데이터가 숨겨진 직접 조회는 HTTP 200과 빈 배열을 반환했습니다.
+
+authenticated Role의 user_like 직접 INSERT·UPDATE·DELETE REST 요청은 모두 **HTTP 403**이었으며 요청 이후 실제 DB 상태 변경이 없었습니다.
+
+실제 테이블 권한 조회 결과:
+
+| Table | SELECT | INSERT | UPDATE | DELETE |
+| --- | --- | --- | --- | --- |
+| user_era_embedding | true | false | false | false |
+| user_explored_work | true | true | false | true |
+| user_like | true | false | false | false |
+| user_profile | true | false | false | false |
+
+**user_profile 및 user_era_embedding의 쓰기 제한은 테이블 권한 조회로 확인했습니다.** 이 두 테이블의 직접 쓰기 REST 요청까지 수행한 것은 아닙니다. user_explored_work도 위 표는 권한 조회 결과이며 이번 실제 환경에서 모든 쓰기 동작을 실행했다는 의미가 아닙니다.
+
+### Embedding 삭제·보존
+
+사용자가 관리자 SQL로 두 테스트 계정에 테스트용 Embedding 행 4개를 생성했습니다. 일반 Embedding과 A/B 초기 Embedding은 모두 64차원 L2 단위 벡터를 사용했고, A의 Cold Start를 `[0,1,0]`으로 임시 설정했습니다. 실제 AI 계산 결과가 아닌 인위적으로 구성한 테스트 Fixture입니다.
+
+| 상황 | 실제 확인 결과 |
+| --- | --- |
+| 같은 시대에 다른 좋아요가 남아 있음 | Embedding 유지 |
+| A/B 미완료 시대의 마지막 좋아요 취소 | 해당 Embedding 삭제 |
+| A/B 완료 시대의 마지막 좋아요 취소 | Embedding 및 A/B 초기 벡터 보존 |
+| 다른 시대의 Embedding | 변경 없음 |
+| 다른 사용자의 Embedding | 변경 없음 |
+
+사용자·시대별 행, 일반 벡터 Hash, A/B 초기 벡터 Hash, updatedAt을 비교했습니다. 주요 단계의 전체 테스트 Embedding 행 수는 **4 → 4 → 3 → 3**이었습니다. 다만 일반 테스트 벡터가 동일했으므로 **Hash 비교만으로 서로 다른 벡터 간 교환을 탐지할 수 없다는 제한**이 있습니다. 행·시대·시각 비교 결과와 함께 해석하며, 격리 SQL 테스트의 서로 다른 벡터 Fixture와 구분합니다.
+
+### 실제 검증 중 문제와 해결
+
+초기 Backend 프로필 조회에서 HTTP 503 `Authentication service unavailable`이 발생했습니다. Supabase Auth 직접 호출과 Python httpx 직접 호출은 정상이었습니다. 두 PowerShell 프로세스의 Supabase URL 설정 차이를 발견하여 설정을 통일하고 Backend를 재실행한 뒤 정상화되었습니다. 다만 최초 오류의 정확한 세부 원인까지 확정한 것은 아닙니다.
+
+테스트 중 A/B Access Token이 만료되어 인증이 거부되었습니다. Refresh Token으로 두 계정의 인증을 갱신하고 요청 Header를 재설정했습니다. 실패 요청 이후 DB 변경이 없음을 확인한 뒤 검증을 재개했습니다. Android에서는 인증 세션 자동 갱신과 만료 대응이 필요합니다. 실제 Token 값은 기록하지 않습니다.
+
+PowerShell 검증 함수가 HTTP 실패 뒤에도 JSON 변환을 시도하는 오류를 수정했습니다. 또한 Windows PowerShell의 JSON 배열 처리로 자동 개수 비교가 실패했으나 실제 HTTP 응답은 정상이었고 비교 코드를 수정한 뒤 모두 통과했습니다. 이는 사용자의 외부 검증 스크립트 수정이며 저장소 Backend·테스트 코드, 의존성, Migration 수정은 필요하지 않았습니다.
+
+### 테스트 데이터 정리 완료
+
+테스트 좋아요는 Backend API로 모두 취소했고, 미완료 시대 Embedding은 정상 API 처리에서 삭제되었습니다. 남은 A의 고전·과도기 테스트 Embedding은 정확한 사용자·시대·벡터·Hash·updatedAt을 확인한 뒤 제한된 관리자 SQL Transaction으로 삭제했습니다. A의 Cold Start를 `[0,0,0]`으로 복구했습니다. 이 정리는 사용자가 수행한 완료 결과이며 이번 문서 작업에서 추가 DB 조작은 하지 않았습니다.
+
+| 최종 항목 | A | B |
+| --- | --- | --- |
+| requestVersion | 10 | 2 |
+| isEraColdStart | [0,0,0] | [0,0,0] |
+| eraKeyword | NULL | NULL |
+| 좋아요 | 0 | 0 |
+| Embedding | 0 | 0 |
+| 탐색 기록 | 0 | 0 |
+
+최종 Backend 프로필 및 좋아요 목록 API는 두 계정 모두 HTTP 200이었습니다. requestVersion은 실제 좋아요 변경 이력을 보존하기 위해 초기화하지 않았습니다. 위 상태는 두 테스트 계정에 대한 실제 검증 결과와 제한된 쿼리 범위에 근거하며 **전체 DB 변경 이력의 완전한 Audit을 수행한 것은 아닙니다.**
+
+### 최종 검증 범위 및 남은 작업
+
+- 격리 Docker PostgreSQL 자동화 테스트: **234 passed, 0 failed, 0 skipped, 1 warning**.
+- 실제 Supabase 통합 검증: **계획된 15개 시나리오 모두 Pass**, 테스트 데이터 정리 완료.
+- CHECK-01 팀 합의 및 PR #7 병합: 완료.
+- Rollback·동시성 검증의 근거는 격리 PostgreSQL 자동화 테스트입니다. 실제 Supabase에서는 장애 주입·대규모 동시성 테스트를 수행하지 않았습니다.
+- 실제 AI Embedding 계산, Debounce, 오래된 AI 응답 저장 방지는 Backend 4단계 범위입니다.
+- Android 연동과 추천 품질·사용자 만족도·User Study Evaluation은 별도 범위입니다.
+- 이번 문서 갱신에서는 pytest 재실행, 실제 Supabase 접속·DB 변경, Docker 실행을 하지 않았습니다.
+
+### 이번 문서 작업 범위
+
+최신 main의 병합 Commit `0f6510d4009a7f719bb74d523d47b54661de529b`에서 문서 전용 브랜치 `docs/likes-supabase-verification`을 생성했습니다. 기존 구현·Review·자동화 테스트 이력을 보존하고 보고서 한 파일에 사용자 제공 통합 검증 결과를 반영합니다. 소스·테스트 코드·Migration·의존성·README·API 문서는 변경하지 않습니다. 문서 구조·공백·민감 정보와 변경 파일 범위를 확인한 뒤 이 파일만 Staging·Commit·Push하고 main 대상 일반 문서 PR을 생성합니다. PR Merge·자동 Merge는 수행하지 않습니다.
