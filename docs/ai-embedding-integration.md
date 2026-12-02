@@ -99,7 +99,7 @@ Version이 다르면 아무것도 저장하지 않고 `stale`로 보고하며 Sc
 
 - **단일 Backend 인스턴스, Uvicorn Worker 1개**를 전제로 한다. 다중 Worker·다중 인스턴스에서는 debounce·`done_version`이 프로세스마다 따로이므로 지원하지 않는다(중복 계산이 생길 수 있고, Version 대조 덕분에 오래된 결과 저장은 여전히 막힌다).
 - 작업 큐와 처리 상태(`latest/done/failed_version`)는 **메모리에만** 있다. 재시작 시 대기·재시도 중이던 작업이 유실된다. ERD에 마지막 저장 Version 컬럼이 없어 DB만으로 저장된 Embedding의 최신 여부를 판별할 수 없다. 서버 시작 시 전체 사용자 일괄 계산은 하지 않는다.
-- 후속 추천 API를 위해 `EmbeddingScheduler.ensure_current(user_id, version)`(thread-safe)와 `status(user_id)`를 제공한다. 재접속 시 현재 `requestVersion`으로 호출하면 재시작 후 상태를 모르는 사용자의 계산을 예약하고, 이미 처리·실패한 같은 Version은 다시 등록하지 않는다. **아직 어떤 Router도 호출하지 않으므로 재접속 기반 자동 복구는 이 인터페이스를 연결해야 동작한다.**
+- 후속 추천 API를 위해 `EmbeddingScheduler.ensure_current(user_id, version)`(thread-safe)와 `status(user_id)`를 제공한다. 재접속 시 현재 `requestVersion`으로 호출하면 재시작 후 상태를 모르는 사용자의 계산을 예약하고, 이미 처리·실패한 같은 Version은 다시 등록하지 않는다. **4단계 시점에는 어떤 Router도 호출하지 않았다. 6단계부터 추천 API가 조건부로 호출한다([`recommendations-api.md`](recommendations-api.md) 6절).**
 
 ## 6. 자동화 테스트 결과
 
@@ -139,4 +139,4 @@ Mock AI(`httpx.MockTransport`)와 격리 PostgreSQL(Docker, 루프백 `127.0.0.1
 - A/B 초기 Embedding은 최초 확정 후 고정한다. 새 A/B 완료 시 `requestVersion`을 증가시키고 같은 Scheduler(`notify`)를 사용한다. A/B 제출의 허용 조건은 프로필 행 잠금 Transaction에서 재검증한다(`lock_profile` 선행 규칙 유지).
 - 모든 좋아요 삭제 후 A/B 재허용, Embedding 생성 대기 중 A/B 허용 여부는 팀 협의 사항이다.
 - 개인화 Embedding이 없는 시대에는 스타일 추천 없이 선택한 연주·전체 보기 중심으로 탐색을 허용한다. 갱신 중에는 기존 Embedding으로 추천하는 방안을 권장하나 확정된 API 계약은 아니다.
-- Ranking/추천 API는 응답 시점에 `ensure_current(user_id, requestVersion)`를 호출해 재시작 후 미확인 상태를 보완한다.
+- Ranking/추천 API는 응답 시점에 `ensure_current(user_id, requestVersion)`를 호출해 재시작 후 미확인 상태를 보완한다. (6단계에서 구현됨. 호출 조건과 한계는 [`recommendations-api.md`](recommendations-api.md) 6절.)

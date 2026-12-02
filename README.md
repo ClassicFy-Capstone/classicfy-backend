@@ -2,7 +2,7 @@
 
 Supabase PostgreSQL의 음악 카탈로그와 FastAPI 조회 서버를 관리합니다. 초기 스키마 생성과 카탈로그 적재·검증이 완료되었습니다. 현재 DB 카탈로그는 작곡가 16개, 연주자 49개, 작품 479개, 자동 매칭된 연주 4,120개입니다. 원본 연주 5,082개 중 `matched_auto`만 적재했습니다.
 
-`src/classicfy_backend/`에는 Supabase Auth 인증, 설정, 읽기·쓰기 DB 연결, SQL Repository, 응답 모델, 라우터가 있습니다. 카탈로그 조회, 사용자 프로필 초기화·조회·닉네임 수정, 좋아요 등록·취소·전체 목록 API와 시대별 A/B Cold Start 상태 조회·선택 제출 API를 제공합니다. 좋아요의 실제 변경과 A/B 최초 완료에만 requestVersion을 증가시킵니다. `scripts/load/`는 기존 적재 코드이며 API 실행에 사용하지 않습니다. `tests/`에는 Mock Auth 기반 API 계약 테스트와 격리된 PostgreSQL용 SQL·RLS 테스트가 있습니다.
+`src/classicfy_backend/`에는 Supabase Auth 인증, 설정, 읽기·쓰기 DB 연결, SQL Repository, 응답 모델, 라우터가 있습니다. 카탈로그 조회, 사용자 프로필 초기화·조회·닉네임 수정, 좋아요 등록·취소·전체 목록 API와 시대별 A/B Cold Start 상태 조회·선택 제출 API, 작품별 개인화 연주 추천 API(`GET /api/v1/compositions/{compositionID}/recommendations`)를 제공합니다. 좋아요의 실제 변경과 A/B 최초 완료에만 requestVersion을 증가시킵니다. `scripts/load/`는 기존 적재 코드이며 API 실행에 사용하지 않습니다. `tests/`에는 Mock Auth 기반 API 계약 테스트와 격리된 PostgreSQL용 SQL·RLS 테스트가 있습니다.
 
 ## 로컬 실행
 
@@ -37,4 +37,4 @@ Swagger UI: <http://127.0.0.1:8000/docs> · OpenAPI JSON: <http://127.0.0.1:8000
 
 Windows PowerShell에서는 기존 가상환경으로 `.\.venv\Scripts\python.exe -m pytest -q -rs`를 실행할 수 있습니다. 패키지 재설치는 필요하지 않습니다.
 
-API 요청·응답, 오류, 검색 규칙과 Android 연동 지침은 [카탈로그 API 문서](docs/catalog-api.md), [인증·프로필 API 문서](docs/auth-api.md), [좋아요 API 문서](docs/likes-api.md), [Cold Start API 문서](docs/cold-start-api.md)를 참고하세요. 3단계 검증 결과와 미검증 항목은 [구현 보고서](docs/likes-implementation-report.md)에, Cold Start의 구현과 검증 결과는 [Cold Start 검증 보고서](docs/cold-start-verification.md)에 기록합니다. 격리 DB 재현 명령도 인증 문서에 있습니다. 기존 DB 적재 절차는 [적재 문서](scripts/load/README.md)에 있습니다.
+API 요청·응답, 오류, 검색 규칙과 Android 연동 지침은 [카탈로그 API 문서](docs/catalog-api.md), [인증·프로필 API 문서](docs/auth-api.md), [좋아요 API 문서](docs/likes-api.md), [Cold Start API 문서](docs/cold-start-api.md), [추천 API 문서](docs/recommendations-api.md)를 참고하세요. 3단계 검증 결과와 미검증 항목은 [구현 보고서](docs/likes-implementation-report.md)에, Cold Start의 구현과 검증 결과는 [Cold Start 검증 보고서](docs/cold-start-verification.md)에, 추천 API의 구현·자동화 테스트(744개)·실제 카탈로그 읽기 전용 검증 결과와 미검증 범위는 [추천 검증 보고서](docs/recommendations-verification.md)에 기록합니다. 추천 API는 저장된 임베딩으로 즉시 응답하며 조건에 따라 AI 임베딩 갱신을 비동기로 예약할 수 있습니다(실제 사용자 추천 품질 평가와 Android 연동은 미실행). 격리 DB 재현 명령도 인증 문서에 있습니다. 기존 DB 적재 절차는 [적재 문서](scripts/load/README.md)에 있습니다.
