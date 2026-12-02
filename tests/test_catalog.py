@@ -116,7 +116,10 @@ def test_openapi_has_five_get_routes(api):
     client, _ = api
     schema = client.get("/openapi.json").json()
     paths = schema["paths"]
-    catalog_and_health = {path: value for path, value in paths.items() if not path.startswith("/api/v1/users/")}
+    # The recommendation route has its own contract tests (test_recommendation_api.py).
+    catalog_and_health = {path: value for path, value in paths.items()
+                          if not path.startswith("/api/v1/users/")
+                          and path != "/api/v1/compositions/{compositionID}/recommendations"}
     assert len(catalog_and_health) == 5
     assert all("get" in value for value in catalog_and_health.values())
     search = paths["/api/v1/compositions"]["get"]

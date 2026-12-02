@@ -30,6 +30,14 @@ class UserState:
     task: asyncio.Task | None = field(default=None, repr=False)
 
 
+@dataclass(frozen=True)
+class UserStateSnapshot:
+    latest_version: int
+    done_version: int
+    failed_version: int | None
+    running: bool  # a per-user task is pending, debouncing, computing or retrying
+
+
 class EmbeddingScheduler:
     def __init__(self, settings: Settings, service: EmbeddingService, http: httpx.AsyncClient | None = None):
         self.settings = settings
@@ -71,6 +79,31 @@ class EmbeddingScheduler:
 
     def status(self, user_id: UUID) -> UserState | None:
         return self.states.get(user_id)
+
+    def state_snapshot(self, user_id: UUID) -> "UserStateSnapshot | None":
+        """Immutable, read-only copy of one user's state for threads other than the loop thread.
+
+        The loop thread mutates several fields one by one, so two identical consecutive reads
+        are required; an unstable read yields None ("state unknown"). None also means: no state
+        for this user (e.g. after a restart) or the scheduler is not running.
+        """
+        if self.loop is None or self.closing:
+            return None
+        for _ in range(3):
+            first, second = self._read_state(user_id), self._read_state(user_id)
+            if first == second:
+                return first
+        return None
+
+    def _read_state(self, user_id: UUID) -> "UserStateSnapshot | None":
+        state = self.states.get(user_id)
+        if state is None:
+            return None
+        task = state.task
+        return UserStateSnapshot(
+            latest_version=state.latest_version, done_version=state.done_version,
+            failed_version=state.failed_version, running=task is not None and not task.done(),
+        )
 
     def _submit(self, callback, *args) -> None:
         loop = self.loop
