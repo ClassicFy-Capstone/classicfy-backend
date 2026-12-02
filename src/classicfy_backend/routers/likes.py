@@ -1,4 +1,3 @@
-import logging
 from typing import Annotated
 from uuid import UUID
 
@@ -8,10 +7,9 @@ from pydantic import AfterValidator
 from classicfy_backend.auth import CurrentUser
 from classicfy_backend.config import Settings
 from classicfy_backend.repositories.likes import LikeRepository, PerformanceNotFound, ProfileNotFound
+from classicfy_backend.routers.scheduling import notify_embedding_change
 from classicfy_backend.schemas.catalog import ErrorResponse
 from classicfy_backend.schemas.likes import LikeListResponse, LikeMutationResponse
-
-logger = logging.getLogger("classicfy.embedding")
 
 router = APIRouter(
     prefix="/api/v1/users/me/likes", tags=["likes"],
@@ -41,16 +39,8 @@ def missing_resource_error(exc: ProfileNotFound | PerformanceNotFound) -> HTTPEx
 
 
 def schedule_embedding(request: Request, user_id: UUID, result: LikeMutationResponse) -> None:
-    """After COMMIT only; a scheduling problem must never turn a saved like into an error."""
-    if not result.changed:
-        return
-    try:
-        scheduler = getattr(request.app.state, "embedding_scheduler", None)
-        version = result._request_version
-        if scheduler is not None and version is not None:
-            scheduler.notify(user_id, version)
-    except Exception:
-        logger.warning("failed to schedule embedding calculation user=%s", user_id)
+    """After COMMIT only; delegates to the shared hook with the committed version."""
+    notify_embedding_change(request, user_id, result.changed, result._request_version)
 
 
 Repository = Annotated[LikeRepository, Depends(get_repository)]

@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from classicfy_backend.config import Settings
 from classicfy_backend.db import DatabaseQueryError, DatabaseUnavailable
 from classicfy_backend.routers.catalog import router as catalog_router
+from classicfy_backend.routers.cold_start import router as cold_start_router
 from classicfy_backend.routers.likes import router as likes_router
 from classicfy_backend.routers.users import router as users_router
 from classicfy_backend.services.embedding_service import build_scheduler
@@ -33,6 +34,7 @@ app = FastAPI(title="ClassicFy API", version="0.2.0", lifespan=lifespan)
 app.include_router(catalog_router)
 app.include_router(users_router)
 app.include_router(likes_router)
+app.include_router(cold_start_router)
 
 
 class HealthResponse(BaseModel):

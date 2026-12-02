@@ -121,7 +121,7 @@ Mock AI(`httpx.MockTransport`)와 격리 PostgreSQL(Docker, 루프백 `127.0.0.1
 > - 격리 PostgreSQL + Mock AI 자동화 테스트(이 문서 6절).
 > - 실제 Supabase + **Mock AI** 통합 검증(STEP 4-A): [`ai-embedding-supabase-verification.md`](ai-embedding-supabase-verification.md). 장애·재시도 검증은 이 Mock 결과만 있다.
 > - **실제 AI 서버** 검증(STEP 4-B, SSH 터널 경유): API 계약, 독립 기준 계산과의 일치, Backend 연동, 실제 Supabase 종단간(43개 항목 통과). [`ai-embedding-real-server-verification.md`](ai-embedding-real-server-verification.md)
-> - 아직 미검증: 운영 네트워크 경로·인증, 실제 AI 서버 장애·재시도, 부하, A/B Cold Start 결합 종단간, 추천 품질. 알고리즘 세부 규칙(동시각 정렬, 순위 시작점, A/B 혼합식 등)중 질문했던 네 가지는 AI 담당자 확인을 받았다(2절 직전 "임베딩 계산 규칙"에 근거 구분).
+> - 아직 미검증: 운영 네트워크 경로·인증, 실제 AI 서버 장애·재시도, 부하, A/B Cold Start 결합 종단간, 추천 품질. 알고리즘 세부 규칙(동시각 정렬, 순위 시작점, A/B 혼합식 등)중 질문했던 네 가지는 AI 담당자 확인을 받았다(2절 직전 "임베딩 계산 규칙"에 근거 구분). 이 중 A/B Cold Start 결합 종단간은 5단계에서 검증했다([`cold-start-verification.md`](cold-start-verification.md)).
 >
 > 아래 목록은 실제 AI 서버 검증 이후에도 **운영 배포 전**에 확인할 사항이다.
 
@@ -131,7 +131,9 @@ Mock AI(`httpx.MockTransport`)와 격리 PostgreSQL(Docker, 루프백 `127.0.0.1
 - `performance.performanceEmbedding`이 서비스 대상 연주에 모두 채워져 있고 정규화되어 있는지(NULL·영벡터면 해당 사용자의 계산은 데이터 오류로 중단되어 로그에 남는다).
 - 실제 지연 시간에 비추어 읽기 Timeout 15초와 debounce 2초가 적절한지.
 
-## 8. 후속 단계(Cold Start·Ranking) 연결 방향 — 이번 단계 미구현
+## 8. 후속 단계(Cold Start·Ranking) 연결 방향 — 4단계 당시 계획(Cold Start는 5단계에서 구현)
+
+> **5단계 반영:** Cold Start는 5단계에서 구현·검증되었다([`cold-start-api.md`](cold-start-api.md), [`cold-start-verification.md`](cold-start-verification.md)). 아래 Cold Start 항목은 4단계 시점의 연결 방향이며, 팀 협의 사항은 다음처럼 확정되었다. 좋아요 또는 사용자 임베딩 행이 있는 시대는 계산 전이어도 A/B를 시작할 수 없고(409), 미완료 시대의 모든 좋아요를 삭제해 행이 사라지면 다시 허용한다. Ranking/추천 API와 `ensure_current` 연결은 여전히 구현되지 않았다.
 
 - A/B 미완료 시대에도 일반 좋아요와 좋아요 기반 Embedding 계산을 허용한다. 좋아요 기반 Embedding이 먼저 생긴 시대에서는 이후 A/B 콜드스타트를 제한한다.
 - A/B 초기 Embedding은 최초 확정 후 고정한다. 새 A/B 완료 시 `requestVersion`을 증가시키고 같은 Scheduler(`notify`)를 사용한다. A/B 제출의 허용 조건은 프로필 행 잠금 Transaction에서 재검증한다(`lock_profile` 선행 규칙 유지).
