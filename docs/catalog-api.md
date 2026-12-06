@@ -60,7 +60,7 @@ GET /api/v1/compositions/composition_example/performances
 ```
 
 ```json
-{"compositionID":"composition_example","items":[{"performanceID":"performance_example","artistID":"artist_example","artistName":"Vladimir Ashkenazy","albumName":null,"eraGroup":"romantic_impressionist","youtubeVideoID":"video_example","clipStartSeconds":35.2,"clipEndSeconds":65.8,"fullDurationSeconds":540.0}],"total":1}
+{"compositionID":"composition_example","items":[{"performanceID":"performance_example","artistID":"artist_example","artistName":"Vladimir Ashkenazy","albumName":null,"eraGroup":"romantic_impressionist","youtubeVideoID":"video_example","clipStartSeconds":35.2,"clipEndSeconds":65.8,"fullDurationSeconds":540.0,"features":{"tempo":0.430452,"dynamics":0.734614,"rubato":0.096034,"articulation":-0.09403,"pedaling":-0.03868},"keywords":{"energy":"역동적인","flexibility":"밀당하는","texture":"또렷한"}}],"total":1}
 ```
 
 해당 작품의 연주 전체를 반환합니다. 연주자명, `performanceID` 오름차순이며 NULL 연주자명은 마지막입니다. 현재 규모에서는 페이지를 나누지 않습니다. 작품이 존재하고 연주가 없으면 200과 빈 `items`를 반환합니다. 작품이 없으면 404입니다. 개인화 순위는 적용하지 않습니다.
@@ -72,10 +72,21 @@ GET /api/v1/performances/performance_example
 ```
 
 ```json
-{"performanceID":"performance_example","sourcePerformanceID":"source_example","compositionID":"composition_example","compositionTitle":"Ballade No. 1","composerID":"composer_example","composerName":"Frédéric Chopin","artistID":"artist_example","artistName":"Vladimir Ashkenazy","eraGroup":"romantic_impressionist","albumName":null,"youtubeVideoID":"video_example","clipStartSeconds":35.2,"clipEndSeconds":65.8,"fullDurationSeconds":540.0,"relativeBinary":[-1,1,0,1,-1],"relativeValue":[-3.2,2.1,0.0,1.4,-0.05]}
+{"performanceID":"performance_example","sourcePerformanceID":"source_example","compositionID":"composition_example","compositionTitle":"Ballade No. 1","composerID":"composer_example","composerName":"Frédéric Chopin","artistID":"artist_example","artistName":"Vladimir Ashkenazy","eraGroup":"romantic_impressionist","albumName":null,"youtubeVideoID":"video_example","clipStartSeconds":35.2,"clipEndSeconds":65.8,"fullDurationSeconds":540.0,"relativeBinary":[-1,1,0,1,-1],"relativeValue":[-3.2,2.1,0.0,1.4,-0.05],"features":{"tempo":0.430452,"dynamics":0.734614,"rubato":0.096034,"articulation":-0.09403,"pedaling":-0.03868},"keywords":{"energy":"역동적인","flexibility":"밀당하는","texture":"또렷한"}}
 ```
 
 `relativeBinary`와 `relativeValue` 배열은 DB에 저장된 순서 그대로 **tempo, dynamics, rubato, articulation, pedaling**을 뜻합니다. `relativeBinary`의 값은 -1, 0, 1입니다. `relativeValue`는 연속형 수치이며 앱에서 표시 자릿수를 정할 수 있습니다. `performanceEmbedding`은 응답에도 조회 SQL에도 없습니다. 연주가 없으면 404입니다.
+
+### 연주 특징값 `features`와 키워드 `keywords`
+
+연주 목록, 연주 상세, 추천 `items`, 좋아요 목록 `items`에 같은 형태로 포함됩니다.
+
+- `features`: 최종 특징 데이터의 연주별 값 `tempo`, `dynamics`, `rubato`, `articulation`, `pedaling`(각각 -1 이상 1 이하 유한 실수). DB 컬럼 `featureTempo` 등 다섯 개에서 이름으로 매핑합니다. 기존 `relativeValue`와 같은 정의(작품 중앙값 대비 차이)를 -1~1로 정규화한 별도 컬럼이며, 기존 `relativeValue`/`relativeBinary` 배열은 그대로 유지됩니다.
+- `keywords`: DB에 저장하지 않고 `features`에서 매 응답마다 계산합니다(`classicfy_backend/performance_features.py`의 단일 함수). 각 값은 `null`일 수 있습니다.
+  - `energy`: tempo·dynamics가 모두 양수면 `역동적인`, 모두 음수면 `차분한`, 그 외 `null`
+  - `flexibility`: rubato 양수면 `밀당하는`, 음수면 `정석적인`, 0이면 `null`
+  - `texture`: articulation·pedaling이 모두 음수면 `또렷한`, 모두 양수면 `부드러운`, 그 외 `null`
+- 특징값이 아직 적재되지 않은 연주(또는 적재 전 DB)에서는 `features`와 `keywords`가 둘 다 `null`입니다. 다섯 값 중 일부만 있는 상태는 DB 제약으로 막습니다. 적재 절차는 [`performance-features.md`](performance-features.md)를 참고하세요.
 
 ## NULL, 재생 시간 및 오류
 

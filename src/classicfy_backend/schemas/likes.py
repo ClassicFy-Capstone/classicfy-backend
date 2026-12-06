@@ -3,7 +3,7 @@ from typing import Annotated, Self
 
 from pydantic import AfterValidator, AwareDatetime, BaseModel, Field, PrivateAttr, model_validator
 
-from classicfy_backend.schemas.catalog import EraGroup
+from classicfy_backend.schemas.catalog import EraGroup, PerformanceFeatures, PerformanceKeywords
 
 
 def as_utc(value: datetime) -> datetime:
@@ -38,6 +38,9 @@ class LikedPerformance(BaseModel):
     artistName: str | None
     eraGroup: EraGroup
     createdAt: UTCDatetime
+    # Same as the catalog performance fields; both null until the features are loaded.
+    features: PerformanceFeatures | None
+    keywords: PerformanceKeywords | None
 
 
 class LikeListResponse(BaseModel):

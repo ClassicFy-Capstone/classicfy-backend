@@ -23,7 +23,7 @@ from classicfy_backend.main import app
 from classicfy_backend.repositories.users import UserRepository
 from classicfy_backend.repositories import users as users_repository
 from classicfy_backend.schemas.users import UserProfile
-from conftest import AUTH_HEADERS, USER_A, USER_B
+from conftest import AUTH_HEADERS, USER_A, USER_B, later_migrations
 
 
 @pytest.fixture(scope="module")
@@ -48,6 +48,8 @@ def profile_database():
         connection.execute("CREATE SCHEMA IF NOT EXISTS extensions")
         connection.execute("CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA extensions")
         connection.execute(migration)
+        for later in later_migrations():
+            connection.execute(later)
         connection.execute("INSERT INTO auth.users VALUES (%s), (%s)", (USER_A, USER_B))
         connection.execute("INSERT INTO public.composer VALUES ('co1', 'Bach')")
         connection.execute("INSERT INTO public.artist VALUES ('a1', 'Artist')")

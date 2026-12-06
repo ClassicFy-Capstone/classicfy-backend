@@ -49,12 +49,13 @@ Authorization: Bearer <ACCESS_TOKEN>
       "hasEmbedding": false,
       "reason": null,
       "question": {
-        "compositionID": "composition_397",
+        "compositionID": "composition_555",
         "options": [
-          {"label": "A", "performanceID": "performance_2075"},
-          {"label": "B", "performanceID": "performance_2077"}
+          {"label": "A", "performanceID": "performance_2686"},
+          {"label": "B", "performanceID": "performance_2689"}
         ]
-      }
+      },
+      "selectedPerformanceID": null
     },
     { "eraGroup": "classical_transition", "...": "(같은 구조)" },
     { "eraGroup": "romantic_impressionist", "...": "(같은 구조)" }
@@ -72,6 +73,9 @@ Authorization: Bearer <ACCESS_TOKEN>
 | `reason` | string 또는 null | `null`, `already_completed`, `personalization_exists` 중 하나 |
 | `question.compositionID` | string | 문항 작품 |
 | `question.options[]` | 2개 | `label` `A`, `B`와 `performanceID` |
+| `selectedPerformanceID` | string 또는 null | 완료한 시대에서 고른 승인 연주. 아래 참고 |
+
+`selectedPerformanceID`는 저장된 `abInitialEmbedding`과 그 시대의 복원 후보(현재 문항 A/B와 이전 문항 A/B, 6절)의 `performanceEmbedding`을 비교해 **정확히 하나만 일치할 때** 그 후보의 ID다. 따라서 이전 문항으로 완료한 사용자는 `question`의 A/B와 다른 이전 후보 ID를 받을 수 있다. 미완료 시대, 여러 후보가 일치하거나 모두 불일치하는 경우(데이터 이상, 서버 로그 기록)에는 `null`이며 가장 가까운 벡터 등으로 임의 ID를 돌려주지 않는다. 좋아요 작품이 2개 이상이어서 A/B 가중치가 0이어도 완료한 시대의 선택은 그대로 반환한다. 선택 연주의 `features`·`keywords`는 기존 연주 상세 API(`GET /api/v1/performances/{performanceID}`)로 얻는다. 저장 구조는 바뀌지 않았다.
 
 ## 4. POST `/api/v1/users/me/cold-start/{eraGroup}/selection`
 
@@ -82,7 +86,7 @@ POST /api/v1/users/me/cold-start/baroque/selection
 Authorization: Bearer <ACCESS_TOKEN>
 Content-Type: application/json
 
-{"performanceID": "performance_2075"}
+{"performanceID": "performance_2686"}
 ```
 
 ```json
@@ -99,7 +103,7 @@ Content-Type: application/json
 | 이미 완료된 시대에 다시 제출 | **200** | `changed:false` | **아무것도 바뀌지 않음** |
 
 - `201 changed:true`만 최초 완료다. 이때만 서버가 상태를 바꾼다.
-- `200 changed:false`는 "이미 완료되어 있고 서버는 아무것도 바꾸지 않았다"는 뜻이다. **같은 연주를 다시 보내든, 승인된 다른 연주(예: A를 고른 뒤 B)를 보내든 응답은 같고 선택은 바뀌지 않는다.** 선택 변경 기능은 없고, 재제출은 기존 초기 임베딩을 바꾸지 않는다. 서버는 선택한 `performanceID` 자체를 저장하지도 반환하지도 않고 그 연주의 벡터만 저장한다(관리 방법은 8절 "선택한 연주 ID의 관리").
+- `200 changed:false`는 "이미 완료되어 있고 서버는 아무것도 바꾸지 않았다"는 뜻이다. **같은 연주를 다시 보내든, 승인된 다른 연주(예: A를 고른 뒤 B)를 보내든 응답은 같고 선택은 바뀌지 않는다.** 선택 변경 기능은 없고, 재제출은 기존 초기 임베딩을 바꾸지 않는다. 서버는 선택한 `performanceID` 자체를 저장하지 않고 그 연주의 벡터만 저장한다. 선택 ID는 GET의 `selectedPerformanceID`로 벡터에서 복원해 돌려준다(8절 "선택한 연주 ID의 관리").
 - 재제출은 requestVersion을 올리지 않고 AI 계산도 예약하지 않는다.
 
 ## 5. 상태 코드와 오류
@@ -122,13 +126,29 @@ Content-Type: application/json
 
 ## 6. 승인 문항과 연주 ID
 
-문항은 Backend 코드 상수이며 제출한 연주가 해당 시대의 A 또는 B여야 한다. 그 외 연주(다른 시대 연주 포함)는 422다.
+문항은 Backend 코드 상수([`cold_start_questions.py`](../src/classicfy_backend/cold_start_questions.py))이며 제출한 연주가 해당 시대 **현재 문항**의 A 또는 B여야 한다. 그 외 연주(다른 시대 연주, 이전 문항 연주 포함)는 422다.
+
+**현재 문항** (`COLD_START_QUESTIONS`, GET의 `question`과 POST 검증에 사용)
+
+| eraGroup | compositionID | A | B |
+|---|---|---|---|
+| `baroque` | `composition_555` | `performance_2686` | `performance_2689` |
+| `classical_transition` | `composition_1190` | `performance_6523` | `performance_6539` |
+| `romantic_impressionist` | `composition_274` | `performance_1391` | `performance_1392` |
+
+**이전 문항** (`PREVIOUS_QUESTIONS`, 기존 기록 복원 전용, 신규 제출 불가)
 
 | eraGroup | compositionID | A | B |
 |---|---|---|---|
 | `baroque` | `composition_397` | `performance_2075` | `performance_2077` |
 | `classical_transition` | `composition_1155` | `performance_5753` | `performance_5755` |
 | `romantic_impressionist` | `composition_76` | `performance_206` | `performance_220` |
+
+- 기존 `abInitialEmbedding`의 선택 연주 복원(`selectedPerformanceID`, 시대별 `eraKeyword` 계산)은 현재 + 이전 후보(`restore_candidate_ids`, 같은 ID는 한 번)에서 **정확히 하나만 일치**할 때만 한다. 기존 기록, 임베딩, 완료 상태는 바꾸지 않는다.
+- 이전 후보의 키워드가 3개보다 적어도(예: `performance_5755`, `performance_206`은 0개) 기존 규칙대로 그대로 계산한다(강제로 채우지 않음).
+- 두 후보 집합 12개 연주는 모두 카탈로그 적재 대상(`matched_auto`)이어야 하며 `scripts/load/catalog.py`의 `COLD_START_IDS`와 `scripts/validate/catalog_post_load.sql`로 확인한다.
+- 이전 문항에는 실제 운영에 제공된 적이 있는 문항만 둔다. 운영에 배포되지 않은 문항을 다시 바꿀 때는 현재 문항만 고친다.
+- **배포 상태**: 현재 문항은 아직 운영 Backend에 배포되지 않았다. 운영 Backend는 배포 전까지 이전 문항을 제공한다.
 
 문항 ID는 GET 응답으로도 제공하므로 클라이언트에 하드코딩하지 않는 편을 권한다. 재생 정보(영상, 구간, 연주자)는 기존 Catalog API(`GET /api/v1/performances/{performanceID}`, [`catalog-api.md`](catalog-api.md))를 쓴다. Android의 과거 기록에 있던 `atepp_` 접두 ID는 Backend ID가 아니며 Backend는 위 `performance_`·`composition_` ID만 받는다.
 
@@ -156,7 +176,7 @@ Content-Type: application/json
 - **A/B 선택은 일반 좋아요로 등록되지 않는다.** 사용자가 나중에 그 연주에 좋아요를 누르면 일반 좋아요로 처리된다(Likes API).
 - 미완료 시대에서도 일반 좋아요는 언제든 등록할 수 있다. 다만 좋아요가 하나라도 있는 시대는 A/B를 시작할 수 없다(409).
 - 좋아요가 먼저 있으면 그 좋아요를 모두 삭제하고 임베딩 행이 사라진 뒤에 A/B를 다시 시작할 수 있다.
-- `eraKeyword`는 이 API가 변경하지 않는다.
+- `eraKeyword`는 이 API가 변경하지 않는다. 완료 뒤 비동기로 실행되는 임베딩 계산에서 함께 저장되므로 그 전까지 해당 시대 키워드는 비어 있을 수 있다([`era-keyword.md`](era-keyword.md)).
 
 ## 8. Android 화면 상태와 분기
 
@@ -189,21 +209,21 @@ Content-Type: application/json
 ### 선택한 연주 ID의 관리
 
 - **완료 여부의 기준은 서버의 GET 응답(`isCompleted`)이다.** 클라이언트의 로컬 기록이 아니다.
-- 서버는 선택한 `performanceID`를 저장하지 않고, POST 응답과 GET 어디에서도 돌려주지 않는다. 서버가 저장하는 것은 그 연주의 벡터(`abInitialEmbedding`, `embedding`)뿐이다.
+- 서버는 선택한 `performanceID`를 저장하지 않는다. 서버가 저장하는 것은 그 연주의 벡터(`abInitialEmbedding`, `embedding`)뿐이다. POST 응답에는 선택 ID가 없고, GET은 저장된 벡터에서 정확히 복원할 수 있을 때만 `selectedPerformanceID`로 돌려준다.
 - 이후 화면에서 "내가 고른 연주"를 다시 보여줄 필요가 있을 때만 클라이언트가 따로 보관한다. 이는 Cold Start 기능이나 추천을 위한 **필수 조건이 아니다.** 보관하지 않아도 서버의 개인화 동작은 같다.
-- 다른 기기로 로그인하거나 앱을 재설치하면 서버에서 이전에 고른 연주 ID를 복원할 수 없다. 이때 알 수 있는 것은 시대별 `isCompleted:true`뿐이므로, 선택 연주를 모르는 완료 상태를 허용하도록 화면을 설계한다(예: "선택 완료"만 표시).
+- 다른 기기로 로그인하거나 앱을 재설치하면 GET의 `selectedPerformanceID`로 이전에 고른 연주를 알 수 있다. 다만 정확히 복원할 수 없는 경우에는 `null`이므로, 선택 연주를 모르는 완료 상태(`isCompleted:true`, `selectedPerformanceID:null`)도 허용하도록 화면을 설계한다.
 - 로컬에 기록한다면 **201 `changed:true`를 받은 선택만** 기록한다. 완료 후 다른 승인 연주를 다시 제출해 200 `changed:false`를 받은 경우 서버의 초기 임베딩은 바뀌지 않았으므로 로컬 기록을 덮어쓰지 않는다.
 
 ## 9. 인증과 사용자 정보
 
 - 모든 요청에 `Authorization: Bearer <ACCESS_TOKEN>`이 필요하다(Supabase Auth, 익명 사용자 차단). 사용자는 토큰에서만 정해지며 본문·쿼리·경로에 사용자 ID를 넣을 수 없다. `userID`, `embedding`, `requestVersion` 같은 필드를 본문에 보내면 422다.
 - GET은 항상 본인 상태만 돌려준다.
-- 응답에 사용자 ID, requestVersion, Embedding 값, 선택한 연주 ID는 포함되지 않는다.
+- 응답에 사용자 ID, requestVersion, Embedding 값은 포함되지 않는다. 선택한 연주 ID는 GET의 `selectedPerformanceID`(복원 가능한 경우)로만 제공한다.
 
 ## 10. 현재 범위와 제한 사항
 
 - 시대마다 고정 문항 1개만 지원한다. 문항 교체, 동적 생성, 선택 변경, 완료 취소 API는 없다. 완료는 되돌릴 수 없다(테스트 데이터 복구는 별도의 일회성 절차였고 서비스 기능이 아니다).
-- 선택한 연주 ID를 저장·반환하지 않으며 다른 기기나 재설치 후 복원할 수 없다(8절). 사용자가 실제로 영상을 재생했는지는 Backend가 검증할 수 없다(클라이언트 책임).
+- 선택한 연주 ID는 저장하지 않는다. GET이 저장된 초기 벡터에서 정확히 복원할 수 있으면 다른 기기나 재설치 후에도 `selectedPerformanceID`로 알 수 있고, 복원할 수 없으면 `null`이다(3절). 사용자가 실제로 영상을 재생했는지는 Backend가 검증할 수 없다(클라이언트 책임).
 - `hasEmbedding`은 임베딩의 **존재** 여부이며 AI 계산이 최신이라는 보장이 아니다. 최신성을 알려 주는 필드는 없다.
 - AI 계산은 기존 4단계 구조를 따른다: 단일 Worker 전제, 작업 큐가 메모리에만 있어 서버 재시작 시 대기 중인 계산이 유실될 수 있다(그 경우 `embedding`이 선택 벡터 그대로 남고 다음 실제 변경 때 갱신됨), 재시도를 소진한 버전은 더 높은 버전의 변경이 있어야 재개된다. 자세한 내용은 [`ai-embedding-integration.md`](ai-embedding-integration.md) 5절.
 - 추천 API는 이 문서의 범위가 아니다. 개인화 추천 품질은 별도 평가 대상이다.

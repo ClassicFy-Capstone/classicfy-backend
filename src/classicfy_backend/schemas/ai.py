@@ -5,7 +5,7 @@ avoided: every number is checked by hand so malformed AI data is rejected, not r
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Mapping, Sequence
 from uuid import UUID
@@ -58,6 +58,9 @@ class LikeInput:
     era_group: str
     embedding: list[float]
     created_at: datetime
+    # Named style features of the performance (eraKeyword only; never sent to the AI server).
+    # None while the features are not loaded.
+    features: Mapping[str, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -68,6 +71,9 @@ class Snapshot:
     version: int
     ab_profiles: Mapping[str, list[float]]  # era -> fixed abInitialEmbedding
     likes: Sequence[LikeInput]
+    # era -> features of the A/B option recovered from abInitialEmbedding, or None when it
+    # cannot be recovered exactly (eraKeyword only; never sent to the AI server).
+    ab_features: Mapping[str, Mapping[str, float] | None] = field(default_factory=dict)
 
     @property
     def target_eras(self) -> frozenset[str]:

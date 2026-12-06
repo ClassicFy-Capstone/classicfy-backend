@@ -11,6 +11,7 @@ from uuid import UUID
 from classicfy_backend.config import Settings
 from classicfy_backend.db import DatabaseQueryError, read_connection
 from classicfy_backend.eras import ERA_COLD_START_INDEX
+from classicfy_backend.performance_features import FEATURE_SELECT
 from classicfy_backend.repositories.cold_start import validated_flags
 from classicfy_backend.repositories.likes import ProfileNotFound
 
@@ -74,10 +75,10 @@ class RecommendationRepository:
                     row_present = row is not None
                     user_embedding = row["embedding"] if row else None
             candidates = connection.execute(
-                '''SELECT p."performanceID", p."artistID", a."name" AS "artistName",
+                f'''SELECT p."performanceID", p."artistID", a."name" AS "artistName",
                           p."albumName", p."eraGroup", p."youtubeVideoID",
                           p."clipStartSeconds", p."clipEndSeconds", p."fullDurationSeconds",
-                          p."performanceEmbedding"::text AS "embedding"
+                          p."performanceEmbedding"::text AS "embedding", {FEATURE_SELECT}
                    FROM public.performance p JOIN public.artist a ON a."artistID" = p."artistID"
                    WHERE p."compositionID" = %s
                    ORDER BY a."name" ASC NULLS LAST, p."performanceID" ASC''', (composition_id,),

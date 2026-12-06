@@ -74,7 +74,9 @@ Authorization: Bearer <ACCESS_TOKEN>
       "artistID": "artist_6",
       "artistName": "Example Artist",
       "eraGroup": "romantic_impressionist",
-      "createdAt": "2026-11-30T03:00:00Z"
+      "createdAt": "2026-11-30T03:00:00Z",
+      "features": {"tempo": 0.43, "dynamics": 0.73, "rubato": 0.1, "articulation": -0.09, "pedaling": -0.04},
+      "keywords": {"energy": "역동적인", "flexibility": "밀당하는", "texture": "또렷한"}
     }
   ],
   "total": 1
@@ -85,7 +87,7 @@ ID와 이름은 예시입니다. 작품명·작곡가명·연주자명은 NULL�
 
 SQL 정렬에는 `createdAt DESC NULLS LAST`를 명시합니다. NULL 시각의 응답 모델 검증 실패 정책은 그대로이며, NULL 행을 정상 응답에 포함하거나 조용히 제외하지 않습니다.
 
-Pagination·검색·시대 필터는 없습니다. `requestVersion`, 모든 Embedding, `relativeBinary`, `relativeValue`, YouTube 재생 정보는 반환하지 않습니다. NULL 시각, 지원하지 않는/NULL 시대, 작품과 연주의 시대 불일치는 500입니다.
+Pagination·검색·시대 필터는 없습니다. `requestVersion`, 모든 Embedding, `relativeBinary`, `relativeValue`, YouTube 재생 정보는 반환하지 않습니다. 연주 특징값 `features`와 계산된 `keywords`는 반환하며, 특징값 적재 전이면 둘 다 `null`입니다(형식은 [`catalog-api.md`](catalog-api.md)). NULL 시각, 지원하지 않는/NULL 시대, 작품과 연주의 시대 불일치는 500입니다.
 
 ## 멱등성·requestVersion·트랜잭션
 

@@ -28,13 +28,22 @@ Authorization: Bearer <ACCESS_TOKEN>
   "items": [
     {"performanceID": "performance_a", "artistID": "artist_a", "artistName": "Artist A", "albumName": null,
      "eraGroup": "baroque", "youtubeVideoID": "video_a", "clipStartSeconds": 35.2, "clipEndSeconds": 65.8,
-     "fullDurationSeconds": 540.0, "rank": 1, "similarityScore": 0.912345},
+     "fullDurationSeconds": 540.0,
+     "features": {"tempo": 0.43, "dynamics": 0.73, "rubato": 0.1, "articulation": -0.09, "pedaling": -0.04},
+     "keywords": {"energy": "역동적인", "flexibility": "밀당하는", "texture": "또렷한"},
+     "rank": 1, "similarityScore": 0.912345},
     {"performanceID": "performance_b", "artistID": "artist_b", "artistName": "Artist B", "albumName": "Album B",
      "eraGroup": "baroque", "youtubeVideoID": "video_b", "clipStartSeconds": 10.0, "clipEndSeconds": 40.0,
-     "fullDurationSeconds": 610.5, "rank": 2, "similarityScore": 0.5},
+     "fullDurationSeconds": 610.5,
+     "features": {"tempo": -0.2, "dynamics": -0.35, "rubato": -0.6, "articulation": 0.1, "pedaling": -0.3},
+     "keywords": {"energy": "차분한", "flexibility": "정석적인", "texture": null},
+     "rank": 2, "similarityScore": 0.5},
     {"performanceID": "performance_c", "artistID": "artist_c", "artistName": null, "albumName": null,
      "eraGroup": "baroque", "youtubeVideoID": "video_c", "clipStartSeconds": 0.0, "clipEndSeconds": 30.0,
-     "fullDurationSeconds": 480.0, "rank": 3, "similarityScore": -0.1}
+     "fullDurationSeconds": 480.0,
+     "features": {"tempo": 0.25, "dynamics": -0.1, "rubato": 0.4, "articulation": 0.3, "pedaling": 0.5},
+     "keywords": {"energy": null, "flexibility": "밀당하는", "texture": "부드러운"},
+     "rank": 3, "similarityScore": -0.1}
   ]
 }
 ```
@@ -48,7 +57,7 @@ Authorization: Bearer <ACCESS_TOKEN>
 | `embeddingFreshness` | `confirmed_current`, `refreshing`, `refresh_failed`, `unknown` (5절) |
 | `total` | `items` 개수. 그 작품의 연주 전체 |
 | `rankedCount` | `rank`가 있는 항목 수 |
-| `items[]` | 기존 연주 요약 필드(`PerformanceSummary`: `performanceID`, `artistID`, `artistName`, `albumName`, `eraGroup`, `youtubeVideoID`, `clipStartSeconds`, `clipEndSeconds`, `fullDurationSeconds`, 의미와 NULL 규칙은 [`catalog-api.md`](catalog-api.md))에 `rank`, `similarityScore`를 더한 것 |
+| `items[]` | 기존 연주 요약 필드(`PerformanceSummary`: `performanceID`, `artistID`, `artistName`, `albumName`, `eraGroup`, `youtubeVideoID`, `clipStartSeconds`, `clipEndSeconds`, `fullDurationSeconds`, `features`, `keywords`, 의미와 NULL 규칙은 [`catalog-api.md`](catalog-api.md))에 `rank`, `similarityScore`를 더한 것. `features`/`keywords`는 표시용이며 순위 계산에 쓰지 않음 |
 | `rank` | 1부터 연속인 정수, 순위를 계산할 수 없으면 `null` |
 | `similarityScore` | 코사인 유사도를 소수 6자리로 반올림한 값(-1.0~1.0), 순위가 없으면 `null`. **사용자 만족 확률이 아니며** 사용자 화면에 표시하지 않는다 |
 
@@ -75,7 +84,7 @@ Authorization: Bearer <ACCESS_TOKEN>
 **unavailable도 정상 200이다.** 개인화 불가는 서버 오류가 아니라 사용자의 현재 상태이므로, 클라이언트가 같은 요청으로 일반 탐색(전체 연주 목록)을 이어갈 수 있게 연주 전체를 `rank: null`, `similarityScore: null`로 카탈로그 순서(연주자명, `performanceID` 오름차순)로 돌려준다. 새 사용자, 계산 대기, 데이터 이상을 모두 HTTP 오류로 표현하면 Android가 목록 자체를 잃기 때문이다. 데이터 이상(`invalid_embedding`, 완료된 Cold Start인데 임베딩 행이 없는 경우, 순위 불가 후보)은 운영자용 경고 로그(`classicfy.recommendation`)에 ID와 개수만 남기고 벡터는 남기지 않는다.
 
 ```json
-{"compositionID":"composition_example","eraGroup":"baroque","personalizationStatus":"unavailable","unavailableReason":"no_taste_input","embeddingFreshness":"unknown","total":2,"rankedCount":0,"items":[{"performanceID":"performance_a","artistID":"artist_a","artistName":"Artist A","albumName":null,"eraGroup":"baroque","youtubeVideoID":"video_a","clipStartSeconds":35.2,"clipEndSeconds":65.8,"fullDurationSeconds":540.0,"rank":null,"similarityScore":null},{"performanceID":"performance_b","artistID":"artist_b","artistName":"Artist B","albumName":null,"eraGroup":"baroque","youtubeVideoID":"video_b","clipStartSeconds":10.0,"clipEndSeconds":40.0,"fullDurationSeconds":610.5,"rank":null,"similarityScore":null}]}
+{"compositionID":"composition_example","eraGroup":"baroque","personalizationStatus":"unavailable","unavailableReason":"no_taste_input","embeddingFreshness":"unknown","total":2,"rankedCount":0,"items":[{"performanceID":"performance_a","artistID":"artist_a","artistName":"Artist A","albumName":null,"eraGroup":"baroque","youtubeVideoID":"video_a","clipStartSeconds":35.2,"clipEndSeconds":65.8,"fullDurationSeconds":540.0,"features":null,"keywords":null,"rank":null,"similarityScore":null},{"performanceID":"performance_b","artistID":"artist_b","artistName":"Artist B","albumName":null,"eraGroup":"baroque","youtubeVideoID":"video_b","clipStartSeconds":10.0,"clipEndSeconds":40.0,"fullDurationSeconds":610.5,"features":null,"keywords":null,"rank":null,"similarityScore":null}]}
 ```
 
 일부 후보만 순위가 없는 `personalized` 응답(예: 한 연주의 임베딩이 NULL)은 순위가 있는 항목 뒤에 `rank: null` 항목이 카탈로그 순서로 붙는다.
@@ -203,7 +212,9 @@ Authorization: Bearer <ACCESS_TOKEN>
 
 (Android 쪽 ID는 STEP 2 분석 보고서의 값이며, Backend 쪽 값은 위 코드 파일에서 직접 대조했다.)
 
-기존 카탈로그 응답 필드를 그대로 재사용한다. Android와 Backend의 시간 필드·앨범명 차이, 특징 태그와 `relativeValue`의 대응 관계는 후속 Android 연동에서 해결할 사항으로 유지한다.
+> 위 표는 STEP 2 당시의 기록이다. 이후 Cold Start 문항이 바뀌었고, 위 연주는 기존 기록 복원 전용 이전 문항이 되었다. 현재 문항은 [`cold-start-api.md`](cold-start-api.md) 6절을 따른다.
+
+기존 카탈로그 응답 필드를 그대로 재사용한다. Android와 Backend의 시간 필드·앨범명 차이, Android 특징 태그와 새 `features`/`keywords`의 대응 관계는 후속 Android 연동에서 해결할 사항으로 유지한다.
 
 ## 9. 관련 문서
 

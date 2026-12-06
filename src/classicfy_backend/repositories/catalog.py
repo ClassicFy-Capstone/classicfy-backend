@@ -2,6 +2,7 @@ import re
 
 from classicfy_backend.config import Settings
 from classicfy_backend.db import read_connection
+from classicfy_backend.performance_features import FEATURE_SELECT, with_features
 
 
 def escape_like(value: str) -> str:
@@ -176,26 +177,29 @@ class CatalogRepository:
             if exists is None:
                 return None
             rows = connection.execute(
-                '''SELECT p."performanceID", p."artistID", a."name" AS "artistName",
+                f'''SELECT p."performanceID", p."artistID", a."name" AS "artistName",
                           p."albumName", p."eraGroup", p."youtubeVideoID",
-                          p."clipStartSeconds", p."clipEndSeconds", p."fullDurationSeconds"
+                          p."clipStartSeconds", p."clipEndSeconds", p."fullDurationSeconds",
+                          {FEATURE_SELECT}
                    FROM public.performance p JOIN public.artist a
                      ON a."artistID" = p."artistID"
                    WHERE p."compositionID" = %s
                    ORDER BY a."name" ASC NULLS LAST, p."performanceID" ASC''',
                 (composition_id,),
             ).fetchall()
-        return {"compositionID": composition_id, "items": rows, "total": len(rows)}
+        items = [with_features(row) for row in rows]
+        return {"compositionID": composition_id, "items": items, "total": len(items)}
 
     def get_performance(self, performance_id: str) -> dict | None:
         with read_connection(self.settings) as connection:
-            return connection.execute(
-                '''SELECT p."performanceID", p."sourcePerformanceID", p."compositionID",
+            row = connection.execute(
+                f'''SELECT p."performanceID", p."sourcePerformanceID", p."compositionID",
                           c."title" AS "compositionTitle", c."composerID",
                           composer."name" AS "composerName", p."artistID",
                           a."name" AS "artistName", p."eraGroup", p."albumName",
                           p."youtubeVideoID", p."clipStartSeconds", p."clipEndSeconds",
-                          p."fullDurationSeconds", p."relativeBinary", p."relativeValue"
+                          p."fullDurationSeconds", p."relativeBinary", p."relativeValue",
+                          {FEATURE_SELECT}
                    FROM public.performance p
                    JOIN public.composition c ON c."compositionID" = p."compositionID"
                    JOIN public.composer composer ON composer."composerID" = c."composerID"
@@ -203,3 +207,4 @@ class CatalogRepository:
                    WHERE p."performanceID" = %s''',
                 (performance_id,),
             ).fetchone()
+        return None if row is None else with_features(row)

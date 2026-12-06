@@ -21,9 +21,13 @@ SELECT
      LEFT JOIN public.artist a ON a."artistID" = p."artistID"
      WHERE a."artistID" IS NULL) AS missing_artist;
 
--- The six expected IDs should each be present once.
+-- The twelve Cold Start IDs (current questions, then previous restore-only questions)
+-- should each be present once.
 SELECT expected."performanceID", p."performanceID" IS NOT NULL AS present
 FROM (VALUES
+    ('performance_2686'), ('performance_2689'),
+    ('performance_6523'), ('performance_6539'),
+    ('performance_1391'), ('performance_1392'),
     ('performance_2075'), ('performance_2077'),
     ('performance_5753'), ('performance_5755'),
     ('performance_206'), ('performance_220')

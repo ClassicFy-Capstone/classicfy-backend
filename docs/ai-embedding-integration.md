@@ -91,7 +91,7 @@ PUT/DELETE 좋아요 ──COMMIT──▶ result.changed? ──▶ scheduler.n
 
 **Snapshot**: `read_connection()` 하나(REPEATABLE READ, READ ONLY)에서 `requestVersion`, `isEraColdStart`, A/B 초기 Embedding, 전체 좋아요(작품 ID·시대·`performanceEmbedding`·`createdAt`)를 함께 읽고, 연주·작품 시대 불일치와 잘못된 벡터·NULL `createdAt`은 제외·보정 없이 `SnapshotDataError`(영구 오류)로 처리한다. pgvector는 `::text`로 읽어 파싱하므로 별도 adapter가 필요 없고, 요청 JSON에는 숫자 배열로 보낸다. Snapshot 확보 후 연결을 닫고 AI를 호출한다.
 
-**저장**: `write_connection()`에서 ① 프로필 `SELECT … FOR UPDATE`(다른 취향 변경과 동일한 잠금) ② 현재 `requestVersion` 확인 ③ Snapshot Version과 같을 때만 ④ 모든 대상 시대 `INSERT … ON CONFLICT ("userID","eraGroup") DO UPDATE`(`embedding`, `updatedAt = clock_timestamp()`만 갱신) ⑤ COMMIT. 하나라도 실패하면 전체 Rollback한다. 다음은 변경하지 않는다: `abInitialEmbedding`(A/B 미완료 시대의 신규 행은 NULL 유지), `isEraColdStart`, `eraKeyword`, `requestVersion`, 대상이 아닌 시대의 행, 다른 사용자.
+**저장**: `write_connection()`에서 ① 프로필 `SELECT … FOR UPDATE`(다른 취향 변경과 동일한 잠금) ② 현재 `requestVersion` 확인 ③ Snapshot Version과 같을 때만 ④ 모든 대상 시대 `INSERT … ON CONFLICT ("userID","eraGroup") DO UPDATE`(`embedding`, `updatedAt = clock_timestamp()`만 갱신) ⑤ COMMIT. 하나라도 실패하면 전체 Rollback한다. 같은 트랜잭션에서 같은 Snapshot으로 계산한 `eraKeyword`도 저장한다([`era-keyword.md`](era-keyword.md)). 다음은 변경하지 않는다: `abInitialEmbedding`(A/B 미완료 시대의 신규 행은 NULL 유지), `isEraColdStart`, `requestVersion`, 대상이 아닌 시대의 임베딩 행, 다른 사용자. AI 요청 형식은 그대로이며 키워드용 특징값은 요청에 포함하지 않는다.
 
 Version이 다르면 아무것도 저장하지 않고 `stale`로 보고하며 Scheduler가 최신 Snapshot으로 다시 계산한다. 이 경로는 A/B 미완료 시대의 마지막 좋아요 삭제로 지워진 행을 늦게 도착한 응답이 되살리는 것도 막는다. 응답 Version이 요청과 다른 경우(계약 오류, 영구)와 DB Version이 이미 바뀐 경우(`stale`, 재계산)는 구분한다.
 

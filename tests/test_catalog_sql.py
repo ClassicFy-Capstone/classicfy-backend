@@ -18,7 +18,7 @@ from psycopg.rows import dict_row
 from classicfy_backend.config import Settings
 from classicfy_backend.db import DatabaseQueryError, read_connection
 from classicfy_backend.main import app
-from conftest import AUTH_HEADERS
+from conftest import AUTH_HEADERS, later_migrations
 
 
 @pytest.fixture
@@ -44,6 +44,8 @@ def sql_client(mock_auth):
         connection.execute("CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA extensions")
         for statement in catalog_tables:
             connection.execute(statement)
+        for later in later_migrations():  # performance feature columns
+            connection.execute(later)
         cursor = connection.cursor()
         cursor.executemany('INSERT INTO public.composer VALUES (%s, %s)', [
             ("co1", "Chopin"), ("co2", "Bach")])

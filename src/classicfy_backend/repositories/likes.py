@@ -3,6 +3,8 @@ from uuid import UUID
 from classicfy_backend.config import Settings
 from classicfy_backend.db import DatabaseQueryError, read_connection, write_connection
 from classicfy_backend.eras import ERA_COLD_START_INDEX
+from classicfy_backend.performance_features import FEATURE_SELECT, with_features
+from classicfy_backend.repositories.era_keywords import clear_era_keyword
 from classicfy_backend.schemas.catalog import EraGroup
 from classicfy_backend.schemas.likes import LikeListResponse, LikeMutationResponse
 
@@ -126,6 +128,8 @@ class LikeRepository:
                             '''DELETE FROM public.user_era_embedding
                                WHERE "userID" = %s AND "eraGroup" = %s''', (user_id, era),
                         )
+                        # The era has no taste input left: clear its keywords with the row.
+                        clear_era_keyword(connection, user_id, era)
             result = LikeMutationResponse(
                 performanceID=performance_id, isLiked=False, changed=deleted is not None, createdAt=None,
             )
@@ -140,10 +144,10 @@ class LikeRepository:
             if profile is None:
                 raise ProfileNotFound
             rows = connection.execute(
-                '''SELECT l."performanceID", p."compositionID", c."title" AS "compositionTitle",
+                f'''SELECT l."performanceID", p."compositionID", c."title" AS "compositionTitle",
                           c."composerID", co."name" AS "composerName", p."artistID",
                           a."name" AS "artistName", p."eraGroup", l."createdAt",
-                          c."eraGroup" AS "compositionEraGroup"
+                          c."eraGroup" AS "compositionEraGroup", {FEATURE_SELECT}
                    FROM public.user_like l
                    JOIN public.performance p ON p."performanceID" = l."performanceID"
                    JOIN public.composition c ON c."compositionID" = p."compositionID"
@@ -154,5 +158,6 @@ class LikeRepository:
             ).fetchall()
             for row in rows:
                 validated_era(row["eraGroup"], row["compositionEraGroup"])
-            result = LikeListResponse(items=rows, total=len(rows))
+            items = [with_features(row) for row in rows]
+            result = LikeListResponse(items=items, total=len(items))
         return result
