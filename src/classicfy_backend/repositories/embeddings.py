@@ -3,12 +3,15 @@
 import json
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Mapping
 from uuid import UUID
 
 from classicfy_backend.config import Settings
 from classicfy_backend.db import read_connection, write_connection
+from classicfy_backend.era_taste import EraKeywords
 from classicfy_backend.eras import ERA_COLD_START_INDEX
+from classicfy_backend.performance_features import FEATURE_COLUMNS, FEATURE_SELECT
+from classicfy_backend.repositories.era_keywords import selected_ab_features, write_era_keywords
 from classicfy_backend.repositories.likes import ProfileNotFound
 from classicfy_backend.schemas.ai import (
     ContractError, EraResult, LikeInput, Snapshot, validate_embedding,
@@ -42,6 +45,13 @@ def parse_flags(flags: Any) -> list[int]:
     return flags
 
 
+def row_features(row) -> dict[str, float] | None:
+    values = {name: row[column] for name, column in FEATURE_COLUMNS.items()}
+    if any(value is None for value in values.values()):
+        return None
+    return {name: float(value) for name, value in values.items()}
+
+
 class EmbeddingRepository:
     def __init__(self, settings: Settings):
         self.settings = settings
@@ -72,12 +82,16 @@ class EmbeddingRepository:
                     if ab_rows.get(era) is None:
                         raise SnapshotDataError  # completed era must have its fixed initial vector
                     ab_profiles[era] = parse_vector(ab_rows[era])
+            # eraKeyword input from the same transaction; never part of the AI request.
+            ab_features = {era: selected_ab_features(connection, era, vector)
+                           for era, vector in ab_profiles.items()}
 
             likes = []
             for row in connection.execute(
-                '''SELECT l."performanceID", p."compositionID", p."eraGroup",
+                f'''SELECT l."performanceID", p."compositionID", p."eraGroup",
                           c."eraGroup" AS "compositionEraGroup",
-                          p."performanceEmbedding"::text AS "embedding", l."createdAt"
+                          p."performanceEmbedding"::text AS "embedding", l."createdAt",
+                          {FEATURE_SELECT}
                    FROM public.user_like l
                    JOIN public.performance p ON p."performanceID" = l."performanceID"
                    JOIN public.composition c ON c."compositionID" = p."compositionID"
@@ -93,12 +107,17 @@ class EmbeddingRepository:
                 likes.append(LikeInput(
                     performance_id=row["performanceID"], composition_id=row["compositionID"],
                     era_group=era, embedding=parse_vector(row["embedding"]),
-                    created_at=row["createdAt"],
+                    created_at=row["createdAt"], features=row_features(row),
                 ))
-        return Snapshot(user_id=user_id, version=version, ab_profiles=ab_profiles, likes=likes)
+        return Snapshot(user_id=user_id, version=version, ab_profiles=ab_profiles, likes=likes,
+                        ab_features=ab_features)
 
-    def save_results(self, snapshot: Snapshot, results: list[EraResult]) -> SaveOutcome:
+    def save_results(self, snapshot: Snapshot, results: list[EraResult],
+                     era_keywords: Mapping[str, EraKeywords | None] | None = None) -> SaveOutcome:
         """Store every era atomically, only while requestVersion still equals the snapshot's.
+
+        eraKeyword updates computed from the same snapshot are written in the same transaction
+        (None entries keep the stored era); a stale snapshot stores neither.
 
         Takes the same profile row lock as every other taste writer, so the version check
         and the writes cannot interleave with a like change. requestVersion is not modified.
@@ -124,4 +143,21 @@ class EmbeddingRepository:
                        SET "embedding" = EXCLUDED."embedding", "updatedAt" = EXCLUDED."updatedAt"''',
                     (snapshot.user_id, result.era_group, json.dumps(result.embedding)),
                 )
+            if era_keywords is not None:
+                write_era_keywords(connection, snapshot.user_id, era_keywords)
+        return SaveOutcome(stored=True, current_version=current)
+
+    def save_era_keywords(self, snapshot: Snapshot, era_keywords: Mapping[str, EraKeywords | None]) -> SaveOutcome:
+        """eraKeyword only (backfill): same lock and requestVersion guard, embeddings untouched."""
+        with write_connection(self.settings) as connection:
+            profile = connection.execute(
+                'SELECT "requestVersion" FROM public.user_profile WHERE "userID" = %s FOR UPDATE',
+                (snapshot.user_id,),
+            ).fetchone()
+            if profile is None:
+                raise ProfileNotFound
+            current = profile["requestVersion"]
+            if current != snapshot.version:
+                return SaveOutcome(stored=False, current_version=current)
+            write_era_keywords(connection, snapshot.user_id, era_keywords)
         return SaveOutcome(stored=True, current_version=current)

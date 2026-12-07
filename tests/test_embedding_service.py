@@ -106,7 +106,8 @@ class FakeRepository:
             raise self.load_error
         return self.snapshots[min(self.loads, len(self.snapshots)) - 1]
 
-    def save_results(self, snap, results):
+    def save_results(self, snap, results, era_keywords=None):
+        self.era_keywords = era_keywords
         if self.save_error:
             raise self.save_error
         outcome = self.save_outcome or SaveOutcome(True, snap.version)

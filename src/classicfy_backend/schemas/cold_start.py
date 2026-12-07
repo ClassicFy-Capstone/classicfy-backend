@@ -4,6 +4,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from classicfy_backend.cold_start_questions import restore_candidate_ids
 from classicfy_backend.eras import ERA_COLD_START_INDEX
 from classicfy_backend.schemas.catalog import EraGroup
 
@@ -39,6 +40,18 @@ class ColdStartEra(ColdStartModel):
     hasEmbedding: bool
     reason: Literal["already_completed", "personalization_exists"] | None
     question: ColdStartQuestion
+    # The approved option (current, or a previous question's option for older records) whose
+    # vector the stored abInitialEmbedding equals exactly; null when the era is not completed
+    # or exactly one option cannot be identified.
+    selectedPerformanceID: str | None
+
+    @model_validator(mode="after")
+    def check_selection(self) -> Self:
+        if self.selectedPerformanceID is not None and (
+                not self.isCompleted
+                or self.selectedPerformanceID not in restore_candidate_ids(self.eraGroup)):
+            raise ValueError("selectedPerformanceID must be an A/B option of a completed era")
+        return self
 
 
 class ColdStartStatusResponse(ColdStartModel):

@@ -1,7 +1,17 @@
+from pathlib import Path
 from uuid import UUID
 
 import httpx
 import pytest
+
+MIGRATIONS = Path(__file__).resolve().parents[1] / "supabase" / "migrations"
+
+
+def later_migrations() -> list[str]:
+    """SQL of every migration after the initial schema, in file order (SQL fixtures only)."""
+    return [path.read_text() for path in sorted(MIGRATIONS.glob("*.sql"))
+            if path.name != "20261126000000_initial_schema.sql"]
+
 
 USER_A = UUID("550e8400-e29b-41d4-a716-446655440000")
 USER_B = UUID("550e8400-e29b-41d4-a716-446655440001")

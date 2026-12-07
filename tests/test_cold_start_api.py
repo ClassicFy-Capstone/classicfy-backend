@@ -20,7 +20,7 @@ from test_embedding_trigger import SpyScheduler
 
 BASE = "/api/v1/users/me/cold-start"
 POST = BASE + "/baroque/selection"
-BODY = {"performanceID": "performance_2075"}
+BODY = {"performanceID": "performance_2686"}
 USER_B_HEADERS = {"Authorization": "Bearer test-user-b"}
 
 
@@ -109,11 +109,11 @@ def test_first_completion_is_201_with_exactly_the_public_fields_and_notifies_onc
     response = client.post(POST, json=BODY)
     assert response.status_code == 201
     assert response.json() == {"eraGroup": "baroque", "isCompleted": True, "changed": True}
-    assert repository.calls == [("submit", USER_A, "baroque", "performance_2075")]
+    assert repository.calls == [("submit", USER_A, "baroque", "performance_2686")]
     assert spy.events == [(USER_A, 1)]
 
 
-@pytest.mark.parametrize("performance_id", ["performance_2075", "performance_2077"])
+@pytest.mark.parametrize("performance_id", ["performance_2686", "performance_2689"])
 def test_resubmission_is_200_without_change_and_never_notifies(api, performance_id):
     client, spy, repository = api
     repository.completes = False
@@ -126,7 +126,7 @@ def test_resubmission_is_200_without_change_and_never_notifies(api, performance_
 def test_each_real_completion_notifies_with_its_own_committed_version(api):
     client, spy, _ = api
     assert client.post(BASE + "/baroque/selection", json=BODY).status_code == 201
-    assert client.post(BASE + "/classical_transition/selection", json={"performanceID": "performance_5753"},
+    assert client.post(BASE + "/classical_transition/selection", json={"performanceID": "performance_6523"},
                        headers=USER_B_HEADERS).status_code == 201
     assert spy.events == [(USER_A, 1), (USER_B, 2)]
 
@@ -142,11 +142,11 @@ def test_invalid_era_is_422_before_any_repository_call(api, path):
 
 
 @pytest.mark.parametrize("body", [
-    None, {}, [], "performance_2075", {"performanceID": None}, {"performanceID": ""},
-    {"performanceID": "   "}, {"performanceID": 2075}, {"performanceID": ["performance_2075"]},
-    {"performanceID": "performance_\u0000"}, {"performanceID": "performance_2075", "userID": str(USER_B)},
-    {"performanceID": "performance_2075", "embedding": [0.0] * 64},
-    {"performanceID": "performance_2075", "requestVersion": 5},
+    None, {}, [], "performance_2686", {"performanceID": None}, {"performanceID": ""},
+    {"performanceID": "   "}, {"performanceID": 2686}, {"performanceID": ["performance_2686"]},
+    {"performanceID": "performance_\u0000"}, {"performanceID": "performance_2686", "userID": str(USER_B)},
+    {"performanceID": "performance_2686", "embedding": [0.0] * 64},
+    {"performanceID": "performance_2686", "requestVersion": 5},
 ])
 def test_invalid_request_body_is_422_without_echoing_input(api, body):
     client, spy, repository = api
@@ -155,7 +155,7 @@ def test_invalid_request_body_is_422_without_echoing_input(api, body):
     assert repository.calls == [] and spy.events == []
     for error in response.json()["detail"]:
         assert set(error) == {"type", "loc", "msg"}
-    assert "performance_2075" not in response.text and str(USER_B) not in response.text
+    assert "performance_2686" not in response.text and str(USER_B) not in response.text
 
 
 def test_malformed_json_is_422(api):
@@ -167,12 +167,12 @@ def test_malformed_json_is_422(api):
 def test_unapproved_performance_is_422_in_the_standard_shape_without_echo(api):
     client, spy, repository = api
     repository.failure = PerformanceNotApproved()
-    response = client.post(POST, json={"performanceID": "performance_5753"})
+    response = client.post(POST, json={"performanceID": "performance_2075"})  # previous option
     assert response.status_code == 422
     assert response.json() == {"detail": [{
         "type": "value_error", "loc": ["body", "performanceID"],
         "msg": "Performance is not an approved option for this era"}]}
-    assert "performance_5753" not in response.text and spy.events == []
+    assert "performance_2075" not in response.text and spy.events == []
 
 
 def test_personalization_exists_is_409_with_the_exact_contract(api):

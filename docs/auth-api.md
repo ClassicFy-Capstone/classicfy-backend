@@ -41,7 +41,7 @@ JWT payload를 디코딩하여 식별하지 않고 JWKS 로컬 검증도 하지 
 }
 ```
 
-시대 순서는 `baroque`, `classical_transition`, `romantic_impressionist`입니다. `eraKeyword`의 응답 타입은 `list[list[str | None]] | None`입니다. PostgreSQL의 nullable 2차원 문자열 배열과 배열 내부 NULL 원소를 그대로 반환합니다. 예를 들어 `[[null], ["baroque"], ["romantic"]]`은 초기화·GET·PATCH 모두에서 같은 구조로 반환되며 빈 문자열 치환이나 원소 삭제를 하지 않습니다. `requestVersion`, 이메일, 비밀번호, 토큰, 인증 메타데이터, Embedding은 응답과 프로필 SELECT에서 제외합니다.
+시대 순서는 `baroque`, `classical_transition`, `romantic_impressionist`입니다. `eraKeyword`의 응답 타입은 `list[list[str | None]] | None`입니다. PostgreSQL의 nullable 2차원 문자열 배열과 배열 내부 NULL 원소를 그대로 반환합니다. 예를 들어 `[[null], ["baroque"], ["romantic"]]`은 초기화·GET·PATCH 모두에서 같은 구조로 반환되며 빈 문자열 치환이나 원소 삭제를 하지 않습니다. `requestVersion`, 이메일, 비밀번호, 토큰, 인증 메타데이터, Embedding은 응답과 프로필 SELECT에서 제외합니다. 서비스가 저장하는 `eraKeyword` 값의 계산과 형식(3 × 3, 한국어 키워드·null)은 [`era-keyword.md`](era-keyword.md)를 참고하세요.
 
 초기화는 UUID만 INSERT하여 DB 기본값을 사용합니다. 기존 행이 있으면 아무 컬럼도 덮어쓰지 않습니다. 닉네임은 앞뒤 Unicode 공백 제거 후 1~30 Unicode 코드 포인트여야 합니다. 한글·Unicode·이모지를 허용하며 grapheme cluster 개수 기준은 아닙니다. 누락·null·숫자·빈 문자열·공백만 입력·길이 초과는 422입니다. PostgreSQL text에 저장할 수 없는 U+0000(NUL)도 입력 단계에서 422로 거부합니다. 예를 들어 `{"nickname":"A\u0000B"}`는 기존 nickname이나 다른 프로필 컬럼을 변경하지 않습니다. PATCH는 nickname만 받으며 `userID`, `isEraColdStart`, `eraKeyword`, `requestVersion`, `embedding`, `abInitialEmbedding`을 포함한 모든 추가 필드를 거부합니다. 수정 SQL은 nickname만 SET합니다.
 

@@ -23,7 +23,7 @@ NOW = datetime(2026, 11, 30, 3, tzinfo=timezone.utc)
 def metadata(performance_id, created_at):
     return dict(performanceID=performance_id, compositionID="c1", compositionTitle=None,
                 composerID="co1", composerName=None, artistID="a1", artistName=None,
-                eraGroup="baroque", createdAt=created_at)
+                eraGroup="baroque", createdAt=created_at, features=None, keywords=None)
 
 
 class Likes:

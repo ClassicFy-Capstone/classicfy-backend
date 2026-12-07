@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from classicfy_backend.cold_start_questions import (
-    COLD_START_QUESTIONS, is_approved_option, question_for,
+    COLD_START_QUESTIONS, PREVIOUS_QUESTIONS, is_approved_option, question_for, restore_candidate_ids,
 )
 from classicfy_backend.eras import ERA_COLD_START_INDEX
 from classicfy_backend.schemas.cold_start import (
@@ -15,6 +15,11 @@ from classicfy_backend.schemas.cold_start import (
 
 ERAS = ("baroque", "classical_transition", "romantic_impressionist")
 EXPECTED = {
+    "baroque": ("composition_555", "performance_2686", "performance_2689"),
+    "classical_transition": ("composition_1190", "performance_6523", "performance_6539"),
+    "romantic_impressionist": ("composition_274", "performance_1391", "performance_1392"),
+}
+PREVIOUS = {  # served before the current questions; restore-only
     "baroque": ("composition_397", "performance_2075", "performance_2077"),
     "classical_transition": ("composition_1155", "performance_5753", "performance_5755"),
     "romantic_impressionist": ("composition_76", "performance_206", "performance_220"),
@@ -28,6 +33,7 @@ def era_payload(era="baroque", **changes):
         "reason": None,
         "question": {"compositionID": composition, "options": [
             {"label": "A", "performanceID": a}, {"label": "B", "performanceID": b}]},
+        "selectedPerformanceID": None,
     }
     payload.update(changes)
     return payload
@@ -65,9 +71,10 @@ def test_approved_pair_is_accepted_for_its_own_era_only(era):
 
 
 @pytest.mark.parametrize("value", [
-    "performance_2074", "performance_2076", "performance_5756", "performance_204",
-    "composition_397", "", " performance_2075", "performance_2075 ", "PERFORMANCE_2075",
-    "performance_2075\x00", None, 2075, ["performance_2075"], b"performance_2075",
+    "performance_2685", "performance_2687", "performance_6540", "performance_1390",
+    "performance_2075", "performance_2077",  # previous baroque options: restore-only
+    "composition_555", "", " performance_2686", "performance_2686 ", "PERFORMANCE_2686",
+    "performance_2686\x00", None, 2686, ["performance_2686"], b"performance_2686",
 ])
 def test_non_approved_or_altered_ids_are_rejected(value):
     assert is_approved_option("baroque", value) is False
@@ -75,7 +82,7 @@ def test_non_approved_or_altered_ids_are_rejected(value):
 
 @pytest.mark.parametrize("era", ["", "Baroque", "romantic", None, 0])
 def test_unknown_era_is_never_approved(era):
-    assert is_approved_option(era, "performance_2075") is False
+    assert is_approved_option(era, "performance_2686") is False
 
 
 def test_questions_cannot_be_changed_accidentally():
@@ -83,7 +90,7 @@ def test_questions_cannot_be_changed_accidentally():
         COLD_START_QUESTIONS["baroque"] = question_for("classical_transition")
     with pytest.raises(dataclasses.FrozenInstanceError):
         question_for("baroque").option_a = "performance_1"
-    assert question_for("baroque").option_a == "performance_2075"
+    assert question_for("baroque").option_a == "performance_2686"
 
 
 def test_questions_hold_identifiers_only():
@@ -91,19 +98,95 @@ def test_questions_hold_identifiers_only():
         assert {field.name for field in dataclasses.fields(question)} == {"composition_id", "option_a", "option_b"}
 
 
+# ---- previous questions (restore only) ----------------------------------------------
+def test_previous_questions_are_the_formerly_served_ids_in_era_order():
+    assert tuple(PREVIOUS_QUESTIONS) == ERAS
+    for era, (composition, a, b) in PREVIOUS.items():
+        assert [(q.composition_id, q.option_a, q.option_b) for q in PREVIOUS_QUESTIONS[era]] == [(composition, a, b)]
+
+
+@pytest.mark.parametrize("era", ERAS)
+def test_previous_options_are_never_accepted_for_a_new_submission(era):
+    for performance_id in PREVIOUS[era][1:]:
+        for any_era in ERAS:
+            assert is_approved_option(any_era, performance_id) is False
+
+
+@pytest.mark.parametrize("era", ERAS)
+def test_restore_candidates_are_current_then_previous_without_duplicates(era):
+    assert restore_candidate_ids(era) == EXPECTED[era][1:] + PREVIOUS[era][1:]
+    everything = [pid for e in ERAS for pid in restore_candidate_ids(e)]
+    assert len(everything) == len(set(everything)) == 12  # no ID shared across eras or sets
+
+
+def test_restore_candidates_ignore_a_repeated_id(monkeypatch):
+    from classicfy_backend import cold_start_questions as module
+    repeated = module.ApprovedQuestion("composition_555", "performance_2686", "performance_2075")
+    monkeypatch.setitem(module._PREVIOUS_QUESTIONS, "baroque", (repeated,))
+    monkeypatch.setattr(module, "PREVIOUS_QUESTIONS", dict(module._PREVIOUS_QUESTIONS))
+    assert module.restore_candidate_ids("baroque") == ("performance_2686", "performance_2689", "performance_2075")
+
+
+@pytest.mark.parametrize("era", ERAS)
+def test_completed_era_may_report_a_previous_option_of_its_own_era_only(era):
+    completed = dict(isCompleted=True, canStart=False, hasEmbedding=True, reason="already_completed")
+    for previous in PREVIOUS[era][1:]:
+        assert ColdStartEra.model_validate(era_payload(era, **completed, selectedPerformanceID=previous))             .selectedPerformanceID == previous
+        for other in ERAS:
+            if other != era:
+                with pytest.raises(ValidationError):
+                    ColdStartEra.model_validate(era_payload(other, **completed, selectedPerformanceID=previous))
+        with pytest.raises(ValidationError):  # still only for a completed era
+            ColdStartEra.model_validate(era_payload(era, selectedPerformanceID=previous))
+
+
+# ---- candidates against the import package (data/import) ----------------------------
+def _import_rows(name):
+    import csv
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[1] / "data" / "import" / f"{name}.csv"
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        return {row[next(iter(row))]: row for row in csv.DictReader(stream)}
+
+
+def test_every_cold_start_candidate_is_a_served_performance_of_its_question():
+    import json
+    import math
+    from classicfy_backend.performance_features import performance_keywords
+    performances, features = _import_rows("performance"), _import_rows("performance_features")
+    for era in ERAS:
+        vectors = {}
+        for question in (question_for(era), *PREVIOUS_QUESTIONS[era]):
+            for performance_id in question.performance_ids:
+                row = performances[performance_id]
+                assert row["youtubeMatchStatus"] == "matched_auto" and row["youtubeVideoID"]
+                assert (row["compositionID"], row["eraGroup"]) == (question.composition_id, era)
+                assert 0 <= float(row["clipStartSeconds"]) < float(row["clipEndSeconds"]) <= float(row["fullDurationSeconds"])
+                vector = json.loads(row["performanceEmbedding"])
+                assert len(vector) == 64 and all(math.isfinite(v) for v in vector)
+                assert abs(math.sqrt(sum(v * v for v in vector)) - 1) <= 0.001
+                vectors[performance_id] = vector
+        # exact-match recovery needs every candidate vector of the era to be distinct
+        assert len({tuple(v) for v in vectors.values()}) == len(vectors) == len(restore_candidate_ids(era))
+        for performance_id in question_for(era).performance_ids:  # current options: three keywords each
+            values = {name: float(features[performance_id][name])
+                      for name in ("tempo", "dynamics", "rubato", "articulation", "pedaling")}
+            assert None not in performance_keywords(values).values()
+
+
 # ---- request ------------------------------------------------------------------------
 def test_valid_selection_request_keeps_the_id_exactly():
-    assert ColdStartSelectionRequest.model_validate({"performanceID": "performance_2075"}).performanceID == "performance_2075"
+    assert ColdStartSelectionRequest.model_validate({"performanceID": "performance_2686"}).performanceID == "performance_2686"
     # The schema neither trims nor decides approval; the repository rejects this later.
-    assert ColdStartSelectionRequest(performanceID=" performance_2075 ").performanceID == " performance_2075 "
+    assert ColdStartSelectionRequest(performanceID=" performance_2686 ").performanceID == " performance_2686 "
     assert ColdStartSelectionRequest(performanceID="anything_else").performanceID == "anything_else"
 
 
 @pytest.mark.parametrize("body", [
     {}, {"performanceID": None}, {"performanceID": ""}, {"performanceID": " "},
-    {"performanceID": "\t\n"}, {"performanceID": "　"}, {"performanceID": 2075},
-    {"performanceID": 2075.0}, {"performanceID": True}, {"performanceID": ["performance_2075"]},
-    {"performanceID": {"id": "performance_2075"}}, {"performanceID": "performance_\x002075"},
+    {"performanceID": "\t\n"}, {"performanceID": "　"}, {"performanceID": 2686},
+    {"performanceID": 2686.0}, {"performanceID": True}, {"performanceID": ["performance_2686"]},
+    {"performanceID": {"id": "performance_2686"}}, {"performanceID": "performance_\x002686"},
     {"performanceID": "\x00"},
 ])
 def test_invalid_performance_id_is_rejected(body):
@@ -114,18 +197,18 @@ def test_invalid_performance_id_is_rejected(body):
 @pytest.mark.parametrize("extra", [
     {"userID": "550e8400-e29b-41d4-a716-446655440000"}, {"embedding": [0.0] * 64},
     {"abInitialEmbedding": [0.0] * 64}, {"requestVersion": 1}, {"eraGroup": "baroque"},
-    {"isCompleted": True}, {"selectedPerformanceID": "performance_2075"},
+    {"isCompleted": True}, {"selectedPerformanceID": "performance_2686"},
 ])
 def test_extra_fields_are_rejected(extra):
     with pytest.raises(ValidationError):
-        ColdStartSelectionRequest.model_validate({"performanceID": "performance_2075", **extra})
+        ColdStartSelectionRequest.model_validate({"performanceID": "performance_2686", **extra})
 
 
 def test_request_requires_json_object_with_strict_string():
     with pytest.raises(ValidationError):
         ColdStartSelectionRequest.model_validate_json('{"performanceID": 5}')
     with pytest.raises(ValidationError):
-        ColdStartSelectionRequest.model_validate_json('["performance_2075"]')
+        ColdStartSelectionRequest.model_validate_json('["performance_2686"]')
     with pytest.raises(ValidationError):
         ColdStartSelectionRequest.model_validate_json('{"performanceID": "a\\u0000b"}')
 
@@ -136,7 +219,8 @@ def test_status_response_has_the_exact_documented_shape():
     assert list(dumped) == ["eras"] and len(dumped["eras"]) == 3
     assert dumped == status_payload()
     for era in dumped["eras"]:
-        assert set(era) == {"eraGroup", "isCompleted", "canStart", "hasEmbedding", "reason", "question"}
+        assert set(era) == {"eraGroup", "isCompleted", "canStart", "hasEmbedding", "reason", "question",
+                            "selectedPerformanceID"}
         assert set(era["question"]) == {"compositionID", "options"}
         assert [set(option) for option in era["question"]["options"]] == [{"label", "performanceID"}] * 2
 
@@ -158,7 +242,8 @@ def test_era_group_rejects_unsupported_values(era):
         ColdStartEra.model_validate(era_payload(eraGroup=era))
 
 
-@pytest.mark.parametrize("field", ["isCompleted", "canStart", "hasEmbedding", "reason", "question", "eraGroup"])
+@pytest.mark.parametrize("field", ["isCompleted", "canStart", "hasEmbedding", "reason", "question", "eraGroup",
+                                   "selectedPerformanceID"])
 def test_era_requires_every_field(field):
     payload = era_payload()
     del payload[field]
@@ -173,7 +258,7 @@ def test_flags_must_be_booleans_and_not_null(field):
             ColdStartEra.model_validate(era_payload(**{field: value}))
 
 
-@pytest.mark.parametrize("extra", ["userID", "embedding", "abInitialEmbedding", "requestVersion", "selectedPerformanceID"])
+@pytest.mark.parametrize("extra", ["userID", "embedding", "abInitialEmbedding", "requestVersion", "eraKeyword"])
 def test_status_response_rejects_internal_fields(extra):
     payload = status_payload()
     payload["eras"][0][extra] = "x"
@@ -219,6 +304,28 @@ def test_constants_fit_the_response_schema():
             {"label": "A", "performanceID": question.option_a},
             {"label": "B", "performanceID": question.option_b}]}})
     assert ColdStartStatusResponse.model_validate({"eras": eras}).model_dump() == status_payload()
+
+
+@pytest.mark.parametrize("label", ["A", "B"])
+def test_selected_performance_is_one_option_of_a_completed_era(label):
+    _composition, a, b = EXPECTED["baroque"]
+    completed = dict(isCompleted=True, canStart=False, hasEmbedding=True, reason="already_completed")
+    selected = a if label == "A" else b
+    era = ColdStartEra.model_validate(era_payload(**completed, selectedPerformanceID=selected))
+    assert era.selectedPerformanceID == selected
+    assert ColdStartEra.model_validate(era_payload(**completed)).selectedPerformanceID is None  # unknown
+
+
+@pytest.mark.parametrize("changes", [
+    dict(selectedPerformanceID="performance_2686"),                       # era not completed
+    dict(isCompleted=True, canStart=False, hasEmbedding=True, reason="already_completed",
+         selectedPerformanceID="performance_6523"),                       # another era's option
+    dict(isCompleted=True, canStart=False, hasEmbedding=True, reason="already_completed",
+         selectedPerformanceID=""),
+])
+def test_selected_performance_rejects_inconsistent_values(changes):
+    with pytest.raises(ValidationError):
+        ColdStartEra.model_validate(era_payload(**changes))
 
 
 # ---- POST response ------------------------------------------------------------------

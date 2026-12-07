@@ -16,7 +16,7 @@ from conftest import AUTH_HEADERS, USER_A, USER_B
 
 URL = "/api/v1/compositions/c1/recommendations"
 METADATA = {"performanceID", "artistID", "artistName", "albumName", "eraGroup", "youtubeVideoID",
-            "clipStartSeconds", "clipEndSeconds", "fullDurationSeconds"}
+            "clipStartSeconds", "clipEndSeconds", "fullDurationSeconds", "features", "keywords"}
 
 
 def vector(cosine):

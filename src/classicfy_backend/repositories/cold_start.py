@@ -14,7 +14,9 @@ from classicfy_backend.cold_start_questions import is_approved_option, question_
 from classicfy_backend.config import Settings
 from classicfy_backend.db import DatabaseQueryError, read_connection, write_connection
 from classicfy_backend.eras import ERA_COLD_START_INDEX
+from classicfy_backend.era_taste import AbSelectionError
 from classicfy_backend.repositories.embeddings import SnapshotDataError, parse_vector
+from classicfy_backend.repositories.era_keywords import recover_ab_performance_id
 from classicfy_backend.repositories.likes import ProfileNotFound, increase_version, lock_profile, validated_era
 from classicfy_backend.schemas.catalog import EraGroup
 from classicfy_backend.schemas.cold_start import ColdStartSelectionResponse, ColdStartStatusResponse
@@ -108,10 +110,15 @@ class ColdStartRepository:
             eras = []
             for era, index in ERA_COLD_START_INDEX.items():
                 row = rows.get(era)
+                selected = None
                 if flags[index] == 1:
                     check_completed_row(row)
                     state = dict(isCompleted=True, canStart=False, hasEmbedding=True,
                                  reason="already_completed")
+                    try:  # exact vector equality with exactly one approved option, never a guess
+                        selected = recover_ab_performance_id(connection, era, valid_vector(row["abInitial"]))
+                    except AbSelectionError:
+                        logger.warning("A/B selection not recoverable user=%s era=%s", user_id, era)
                 else:
                     blocked = era in likes or row is not None
                     if row is not None and era not in likes:
@@ -125,7 +132,7 @@ class ColdStartRepository:
                     )
                 question = question_for(era)
                 eras.append({
-                    "eraGroup": era, **state,
+                    "eraGroup": era, **state, "selectedPerformanceID": selected,
                     "question": {"compositionID": question.composition_id, "options": [
                         {"label": "A", "performanceID": question.option_a},
                         {"label": "B", "performanceID": question.option_b}]},

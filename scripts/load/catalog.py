@@ -29,7 +29,17 @@ EXPECTED_STATUSES = {
     "video_unavailable": 465,
     "failed": 54,
 }
+# Must stay in sync with cold_start_questions.py: the current A/B options and the previous
+# ones (kept so existing A/B records can still be recovered). All must be loaded.
 COLD_START_IDS = {
+    # current questions
+    "performance_2686",
+    "performance_2689",
+    "performance_6523",
+    "performance_6539",
+    "performance_1391",
+    "performance_1392",
+    # previous questions (restore only)
     "performance_2075",
     "performance_2077",
     "performance_5753",
@@ -63,6 +73,13 @@ DB_COLUMNS = {
         "relativeBinary", "relativeValue", "youtubeVideoID",
     ),
 }
+
+
+# Added by 20261205000000_performance_features.sql and loaded by performance_features.py;
+# this script never writes them (the columns stay NULL after a catalog load).
+FEATURE_DB_COLUMNS = (
+    "featureTempo", "featureDynamics", "featureRubato", "featureArticulation", "featurePedaling",
+)
 
 
 class ValidationError(Exception):
@@ -297,7 +314,10 @@ def verify_schema(connection) -> tuple[str, dict[str, list[str]]]:
                 (table,),
             ).fetchall()
         ]
-        if tuple(actual) != DB_COLUMNS[table]:
+        approved = DB_COLUMNS[table]
+        if table == "performance" and tuple(actual) == approved + FEATURE_DB_COLUMNS:
+            approved += FEATURE_DB_COLUMNS  # the later performance_features migration
+        if tuple(actual) != approved:
             raise ValidationError(f"public.{table} columns differ from the approved schema")
         columns[table] = actual
     return vector_type, columns

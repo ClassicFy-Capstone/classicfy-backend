@@ -19,7 +19,7 @@ from psycopg.rows import dict_row
 from pydantic import ValidationError, model_validator
 
 from ai_helpers import like as ai_like, snapshot as ai_snapshot, unit
-from classicfy_backend.cold_start_questions import COLD_START_QUESTIONS, question_for
+from classicfy_backend.cold_start_questions import COLD_START_QUESTIONS, PREVIOUS_QUESTIONS, question_for
 from classicfy_backend.config import Settings
 from classicfy_backend.db import DatabaseQueryError
 from classicfy_backend.repositories import cold_start as cold_repository
@@ -44,10 +44,21 @@ for position, era in enumerate(ERAS):
     PERFORMANCE_VECTORS[question_for(era).option_a] = unit(10 + 2 * position)
     PERFORMANCE_VECTORS[question_for(era).option_b] = unit(11 + 2 * position)
 OPTIONS = [(era, label) for era in ERAS for label in ("A", "B")]
+# Previous (restore-only) options: loaded in the catalog with their own vectors.
+PREVIOUS_VECTORS = {}
+for position, era in enumerate(ERAS):
+    for question in PREVIOUS_QUESTIONS[era]:
+        PREVIOUS_VECTORS[question.option_a] = unit(20 + 2 * position)
+        PREVIOUS_VECTORS[question.option_b] = unit(21 + 2 * position)
 
 
 def option_id(era, label):
     question = question_for(era)
+    return question.option_a if label == "A" else question.option_b
+
+
+def previous_option_id(era, label):
+    question = PREVIOUS_QUESTIONS[era][0]
     return question.option_a if label == "A" else question.option_b
 
 
@@ -72,6 +83,14 @@ def cold_sql(profile_database):
                     ("performanceID", "compositionID", "artistID", "eraGroup", "performanceEmbedding")
                     VALUES (%s, %s, 'a1', %s, %s::extensions.vector)''',
                     (performance, composition, era, json.dumps(vector)))
+            for question in PREVIOUS_QUESTIONS[era]:
+                connection.execute('''INSERT INTO public.composition ("compositionID", "title", "composerID", "eraGroup")
+                    VALUES (%s, %s, 'co1', %s)''', (question.composition_id, question.composition_id, era))
+                for performance in question.performance_ids:
+                    connection.execute('''INSERT INTO public.performance
+                        ("performanceID", "compositionID", "artistID", "eraGroup", "performanceEmbedding")
+                        VALUES (%s, %s, 'a1', %s, %s::extensions.vector)''',
+                        (performance, question.composition_id, era, json.dumps(PREVIOUS_VECTORS[performance])))
     return url, ColdStartRepository(Settings(database_url=url))
 
 
@@ -342,7 +361,7 @@ APPROVED_DATA_PROBLEMS = {
     "other_composition": 'UPDATE public.performance SET "compositionID" = \'other-c0\' WHERE "performanceID" = %(p)s',
     "performance_era_mismatch": 'UPDATE public.performance SET "eraGroup" = \'classical_transition\' WHERE "performanceID" = %(p)s',
     "performance_era_null": 'UPDATE public.performance SET "eraGroup" = NULL WHERE "performanceID" = %(p)s',
-    "composition_era_null": 'UPDATE public.composition SET "eraGroup" = NULL WHERE "compositionID" = \'composition_397\'',
+    "composition_era_null": 'UPDATE public.composition SET "eraGroup" = NULL WHERE "compositionID" = %(c)s',
     "embedding_null": 'UPDATE public.performance SET "performanceEmbedding" = NULL WHERE "performanceID" = %(p)s',
     "embedding_zero": 'UPDATE public.performance SET "performanceEmbedding" = (SELECT array_fill(0, ARRAY[64])::extensions.vector) WHERE "performanceID" = %(p)s',
     "embedding_not_normalized": 'UPDATE public.performance SET "performanceEmbedding" = (SELECT (\'[2\' || repeat(\',0\', 63) || \']\')::extensions.vector) WHERE "performanceID" = %(p)s',
@@ -356,7 +375,8 @@ def test_invalid_approved_performance_data_is_a_server_error_without_changes(col
     if completed:
         repository.submit_selection(USER_A, "baroque", option_id("baroque", "B"))
     with psycopg.connect(url) as connection:
-        connection.execute(APPROVED_DATA_PROBLEMS[problem], {"p": option_id("baroque", "A")})
+        connection.execute(APPROVED_DATA_PROBLEMS[problem],
+                           {"p": option_id("baroque", "A"), "c": question_for("baroque").composition_id})
     before = snapshot(url)
     with pytest.raises(DatabaseQueryError):
         repository.submit_selection(USER_A, "baroque", option_id("baroque", "A"))

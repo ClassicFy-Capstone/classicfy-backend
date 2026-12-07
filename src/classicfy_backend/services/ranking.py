@@ -9,6 +9,7 @@ import math
 from dataclasses import dataclass
 from typing import Any, Sequence
 
+from classicfy_backend.performance_features import features_and_keywords
 from classicfy_backend.repositories.embeddings import SnapshotDataError, parse_vector
 from classicfy_backend.repositories.recommendations import RecommendationData
 from classicfy_backend.schemas.recommendations import RecommendationResponse
@@ -129,6 +130,7 @@ def build_recommendation(
     items = []
     for row, rank, score in ordered:
         item = {field: row[field] for field in PERFORMANCE_FIELDS}
+        item.update(features_and_keywords(row))  # display data only; never used for ranking
         item["rank"] = rank
         # "+ 0.0" turns -0.0 into 0.0 after rounding.
         item["similarityScore"] = None if score is None else round(score, SIMILARITY_DIGITS) + 0.0

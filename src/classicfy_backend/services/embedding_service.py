@@ -7,6 +7,7 @@ from typing import Literal
 from uuid import UUID
 
 from classicfy_backend.config import Settings
+from classicfy_backend.era_taste import snapshot_keywords
 from classicfy_backend.db import DatabaseQueryError, DatabaseUnavailable
 from classicfy_backend.repositories.embeddings import EmbeddingRepository, SnapshotDataError
 from classicfy_backend.repositories.likes import ProfileNotFound
@@ -24,6 +25,15 @@ class ProcessOutcome:
     # gone: profile no longer exists.
     status: Literal["stored", "empty", "stale", "gone"]
     version: int  # snapshot version (stored/empty) or newer DB version (stale)
+
+
+def era_keyword_updates(snapshot):
+    """eraKeyword updates for the snapshot; never allowed to block the embedding save."""
+    try:
+        return snapshot_keywords(snapshot)
+    except Exception:  # noqa: BLE001  (keyword data problems must not stop recommendations)
+        logger.exception("eraKeyword computation failed user=%s; keywords left unchanged", snapshot.user_id)
+        return None
 
 
 class EmbeddingService:
@@ -53,8 +63,9 @@ class EmbeddingService:
             results = validate_response(snapshot, body)
         except ContractError as exc:
             raise PermanentEmbeddingError(f"invalid AI response: {exc}") from None
+        keywords = era_keyword_updates(snapshot)
         try:
-            outcome = await asyncio.to_thread(self.repository.save_results, snapshot, results)
+            outcome = await asyncio.to_thread(self.repository.save_results, snapshot, results, keywords)
         except ProfileNotFound:
             return ProcessOutcome("gone", -1)
         except (DatabaseUnavailable, DatabaseQueryError):

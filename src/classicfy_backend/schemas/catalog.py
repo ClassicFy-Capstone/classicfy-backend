@@ -1,6 +1,6 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 EraGroup = Literal["baroque", "classical_transition", "romantic_impressionist"]
@@ -26,6 +26,25 @@ class CompositionPage(BaseModel):
     offset: int
 
 
+FeatureValue = Annotated[float, Field(ge=-1.0, le=1.0, allow_inf_nan=False)]
+
+
+class PerformanceFeatures(BaseModel):
+    """The five style features of one performance, by name (catalog-api.md)."""
+    tempo: FeatureValue
+    dynamics: FeatureValue
+    rubato: FeatureValue
+    articulation: FeatureValue
+    pedaling: FeatureValue
+
+
+class PerformanceKeywords(BaseModel):
+    """Sign-derived keywords; an axis without a clear sign is null."""
+    energy: Literal["역동적인", "차분한"] | None
+    flexibility: Literal["밀당하는", "정석적인"] | None
+    texture: Literal["부드러운", "또렷한"] | None
+
+
 class PerformanceSummary(BaseModel):
     performanceID: str
     artistID: str
@@ -36,6 +55,9 @@ class PerformanceSummary(BaseModel):
     clipStartSeconds: float | None
     clipEndSeconds: float | None
     fullDurationSeconds: float | None
+    # Both null until the features are loaded.
+    features: PerformanceFeatures | None
+    keywords: PerformanceKeywords | None
 
 
 class PerformanceList(BaseModel):

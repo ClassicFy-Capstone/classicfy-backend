@@ -152,8 +152,9 @@ def test_sql_list_order_metadata_read_only_and_user_isolation(likes_sql):
     assert [row["performanceID"] for row in listing["items"]] == ["r1-1", "r0-1", "r0-2"]
     for row in listing["items"]:
         assert set(row) == {"performanceID", "compositionID", "compositionTitle", "composerID", "composerName",
-                            "artistID", "artistName", "eraGroup", "createdAt"}
+                            "artistID", "artistName", "eraGroup", "createdAt", "features", "keywords"}
         assert row["compositionTitle"] is row["composerName"] is row["artistName"] is None
+        assert row["features"] is row["keywords"] is None  # features not loaded in this fixture
         assert row["createdAt"].endswith("Z")
     b_headers = {"Authorization": "Bearer test-user-b"}
     assert [row["performanceID"] for row in client.get(BASE, headers=b_headers).json()["items"]] == ["r2-1"]

@@ -23,6 +23,8 @@ PERFORMANCE = {
     "relativeBinary": [-1, 1, 0, 1, -1],
     "relativeValue": [-3.2, 2.1, 0.0, 1.4, -0.05],
     "performanceEmbedding": "never expose",
+    "features": {"tempo": 0.5, "dynamics": 0.25, "rubato": -0.1, "articulation": -0.2, "pedaling": 0.3},
+    "keywords": {"energy": "역동적인", "flexibility": "정석적인", "texture": None},
 }
 
 
@@ -108,6 +110,8 @@ def test_performance_detail_serialization(api):
     assert isinstance(result["clipStartSeconds"], float)
     assert result["relativeBinary"] == [-1, 1, 0, 1, -1]
     assert result["relativeValue"] == [-3.2, 2.1, 0.0, 1.4, -0.05]
+    assert result["features"] == PERFORMANCE["features"]
+    assert result["keywords"] == PERFORMANCE["keywords"]
     assert "performanceEmbedding" not in result
     assert client.get("/api/v1/performances/missing").status_code == 404
 
