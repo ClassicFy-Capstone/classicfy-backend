@@ -10,3 +10,32 @@ data/raw/*
 !data/raw/.gitkeep
 data/staging/*
 !data/staging/.gitkeep
+
+# Local secrets and keys
+*.env
+*.pem
+*.key
+*.ppk
+id_rsa*
+id_ed25519*
+
+# Database dumps and encrypted backups
+*.dump
+*.pgdump
+*.backup
+*.gpg
+
+# Build, test and log output
+build/
+dist/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+*.log
+
+# Editor and local tool settings
+.idea/
+.vscode/
+*.iml
+.claude/settings.local.json
