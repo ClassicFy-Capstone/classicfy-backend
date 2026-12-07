@@ -1,5 +1,7 @@
 # Supabase 테이블 생성 및 CSV 적재 개발 계획
 
+> **과거 기록(프로젝트 초기 계획).** 아래 본문의 "자료 없음", "연결·적용하지 않음"은 작성 당시의 상태다. 이후 ERD·CSV 확보([`reference/`](reference/), `data/import/`), Migration 작성·적용, 카탈로그 적재가 완료되었다. 현재 상태는 [README](../README.md)와 [`deployment-record.md`](deployment-record.md)를 본다.
+
 이 문서는 개발 순서입니다. 현재 작업에서는 Supabase에 연결하거나 SQL 마이그레이션을 작성·적용하지 않습니다.
 
 ## 1. 입력 자료와 결정 사항 확인

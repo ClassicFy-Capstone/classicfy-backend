@@ -124,6 +124,8 @@ Mock AI(`httpx.MockTransport`)와 격리 PostgreSQL(Docker, 루프백 `127.0.0.1
 > - 아직 미검증: 운영 네트워크 경로·인증, 실제 AI 서버 장애·재시도, 부하, A/B Cold Start 결합 종단간, 추천 품질. 알고리즘 세부 규칙(동시각 정렬, 순위 시작점, A/B 혼합식 등)중 질문했던 네 가지는 AI 담당자 확인을 받았다(2절 직전 "임베딩 계산 규칙"에 근거 구분). 이 중 A/B Cold Start 결합 종단간은 5단계에서 검증했다([`cold-start-verification.md`](cold-start-verification.md)).
 >
 > 아래 목록은 실제 AI 서버 검증 이후에도 **운영 배포 전**에 확인할 사항이다.
+>
+> **2026-12-08 갱신:** 위 요약과 아래 목록은 배포 전 시점의 기록이다. Backend는 2026-12-06에 운영에 배포되었고, 운영 경로(SSH 터널)에서 좋아요·A/B 변경 후 사용자 임베딩이 저장되는 것을 확인했다. 운영 DB 역할은 `postgres`(BYPASSRLS)로 최소 권한 역할이 아니다. AI 서버 인증·TLS 요구 사항의 확정, 운영 중 장애·재시도, 부하, Timeout 적정성, 추천 품질은 확인하지 않았다. 범위는 [`deployment-record.md`](deployment-record.md)를 본다.
 
 - 실제 AI 서버의 응답이 이 계약(특히 시대 합집합 규칙, `abWeight`, 64차원, L2 norm 허용오차 0.001, `computedAt` UTC)과 일치하는지. 응답에 추가 필드가 있어도 무시한다.
 - `CLASSICFY_AI_SERVER_URL`의 인증·TLS 요구 여부(현재 인증 헤더 없음).
@@ -133,7 +135,7 @@ Mock AI(`httpx.MockTransport`)와 격리 PostgreSQL(Docker, 루프백 `127.0.0.1
 
 ## 8. 후속 단계(Cold Start·Ranking) 연결 방향 — 4단계 당시 계획(Cold Start는 5단계에서 구현)
 
-> **5단계 반영:** Cold Start는 5단계에서 구현·검증되었다([`cold-start-api.md`](cold-start-api.md), [`cold-start-verification.md`](cold-start-verification.md)). 아래 Cold Start 항목은 4단계 시점의 연결 방향이며, 팀 협의 사항은 다음처럼 확정되었다. 좋아요 또는 사용자 임베딩 행이 있는 시대는 계산 전이어도 A/B를 시작할 수 없고(409), 미완료 시대의 모든 좋아요를 삭제해 행이 사라지면 다시 허용한다. Ranking/추천 API와 `ensure_current` 연결은 여전히 구현되지 않았다.
+> **5단계 반영:** Cold Start는 5단계에서 구현·검증되었다([`cold-start-api.md`](cold-start-api.md), [`cold-start-verification.md`](cold-start-verification.md)). 아래 Cold Start 항목은 4단계 시점의 연결 방향이며, 팀 협의 사항은 다음처럼 확정되었다. 좋아요 또는 사용자 임베딩 행이 있는 시대는 계산 전이어도 A/B를 시작할 수 없고(409), 미완료 시대의 모든 좋아요를 삭제해 행이 사라지면 다시 허용한다. Ranking/추천 API와 `ensure_current` 연결은 5단계 시점에는 구현되지 않았고 6단계에서 구현되었다.
 
 - A/B 미완료 시대에도 일반 좋아요와 좋아요 기반 Embedding 계산을 허용한다. 좋아요 기반 Embedding이 먼저 생긴 시대에서는 이후 A/B 콜드스타트를 제한한다.
 - A/B 초기 Embedding은 최초 확정 후 고정한다. 새 A/B 완료 시 `requestVersion`을 증가시키고 같은 Scheduler(`notify`)를 사용한다. A/B 제출의 허용 조건은 프로필 행 잠금 Transaction에서 재검증한다(`lock_profile` 선행 규칙 유지).

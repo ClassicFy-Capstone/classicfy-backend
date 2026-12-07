@@ -1,5 +1,7 @@
 # Cold Start 구현 및 검증 보고서 — Backend 5단계
 
+> **과거 시점의 기록(5단계).** 문항, 테스트 수, 미검증 범위는 작성 당시 기준이다. 현재 문항은 [`cold-start-api.md`](cold-start-api.md) 6절, 최신 테스트 결과는 [`test-results.md`](test-results.md), 운영 반영은 [`deployment-record.md`](deployment-record.md)를 본다.
+
 시대별 A/B Cold Start API의 구현 구조와 검증 결과를 기록한다. API 사용법은 [`cold-start-api.md`](cold-start-api.md)를 본다. 이 문서는 개발 환경 검증 기록이며 운영 환경 검증이 아니다. 저장소 밖의 검증 도구와 기록(기준 상태 파일, 실행 기록, 복구 SQL, Backend 로그)은 계정 식별 정보를 포함하므로 저장소에 넣지 않았고, 아래에는 집계 결과만 적는다.
 
 ## 1. 구현 목표

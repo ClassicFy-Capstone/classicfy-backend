@@ -35,8 +35,9 @@
 7. **정확한 0**: 모든 계산은 `fractions.Fraction`(0.95 = 19/20)으로 한다. 수학적으로 상쇄되는 값은
    정확히 0이 되어 키워드가 null이 되고, 임계값을 두지 않으므로 작은 집계값도 키워드를 만든다.
 
-A/B 선택 연주는 저장되지 않으므로, 저장된 `abInitialEmbedding`과 승인된 두 후보의
-`performanceEmbedding`이 **정확히 같은** 후보가 하나일 때만 그 연주로 본다(근사 비교 없음).
+A/B 선택 연주는 저장되지 않으므로, 저장된 `abInitialEmbedding`과 그 시대의 복원 후보(현재 문항 A/B와
+이전 문항 A/B, `restore_candidate_ids`)의 `performanceEmbedding`이 **정확히 같은** 후보가 하나일 때만 그
+연주로 본다(근사 비교 없음). 문항 목록은 [`cold-start-api.md`](cold-start-api.md) 6절에 있다.
 
 ## 2. 저장 형식
 

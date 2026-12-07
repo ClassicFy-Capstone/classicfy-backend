@@ -1,4 +1,4 @@
-# 음악 카탈로그 조회 API (개발용)
+# 음악 카탈로그 조회 API
 
 기본 경로는 `/api/v1`입니다. 카탈로그 API 4개는 `Authorization: Bearer <ACCESS_TOKEN>`으로 Supabase Auth 인증이 필요합니다. `/health`는 인증 없이 접근합니다. Android에는 PostgreSQL 접속 문자열을 넣지 말고 API로만 조회하세요. Swagger UI는 `/docs`에서 볼 수 있습니다. 인증 설정과 사용법은 [인증·프로필 문서](auth-api.md)를 참고하세요.
 

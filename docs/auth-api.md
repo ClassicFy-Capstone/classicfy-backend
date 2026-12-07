@@ -68,7 +68,7 @@ Auth 오류는 GoTrue 초기 응답(`code`: HTTP 숫자, `error_code`: 문자열
 
 모든 사용자 SELECT/UPDATE와 초기화 INSERT에는 검증된 UUID를 명시합니다. Backend DB 역할은 RLS를 우회할 수 있으므로 RLS만으로 소유자 검사를 대체하지 않습니다. 마이그레이션의 authenticated 역할은 프로필/좋아요 SELECT만 허용하고 INSERT/UPDATE는 허용하지 않습니다. 기존 사용자 소유자 RLS와 GRANT는 변경하지 않았습니다.
 
-현재 DB 접속 방식은 개발 검증용입니다. 배포 전 최소 권한 PostgreSQL 역할과 필요한 GRANT를 별도로 확정해야 합니다. 마이그레이션 주석의 service_role과 API Key는 PostgreSQL 접속 자격 증명과 구분해야 하며, 이번 인증 구현은 관리자 API Key를 사용하지 않습니다. 실제 DB 역할·GRANT·스키마·마이그레이션 변경은 이번 범위에 없습니다.
+2026-12-06 운영 배포본은 `postgres` 역할(`BYPASSRLS`)로 접속하며, 최소 권한 PostgreSQL 역할과 필요한 GRANT는 아직 확정하지 않았습니다. 이는 알려진 운영 한계이자 향후 개선 사항입니다([`deployment-record.md`](deployment-record.md) 8절). 마이그레이션 주석의 service_role과 API Key는 PostgreSQL 접속 자격 증명과 구분해야 하며, 이번 인증 구현은 관리자 API Key를 사용하지 않습니다. 실제 DB 역할·GRANT·스키마·마이그레이션 변경은 이번 범위에 없습니다.
 
 ## 자동화 테스트
 
@@ -98,7 +98,7 @@ docker stop classicfy-auth-postgres-test
 
 ## 실제 환경의 후속 검증과 운영 전 작업
 
-다음 절차는 별도 승인 후 수행하며 이번 작업에서는 실행하지 않았습니다.
+아래 목록은 **2단계(인증) 작성 당시**의 계획입니다. 이후 실제 Access Token을 사용한 사용자 격리·RLS·직접 쓰기 제한 확인([`likes-implementation-report.md`](likes-implementation-report.md))과 운영 HTTPS 배포([`deployment-record.md`](deployment-record.md))가 이루어졌습니다. 목록 전체를 항목별로 완료 확인한 기록은 없으며, 특히 만료·변조·타 프로젝트 토큰의 실제 응답, Dashboard 가입 설정, 요청 제한·모니터링은 **확인 필요**입니다.
 
 1. Dashboard에서 회원가입 허용, 익명 로그인 허용, 이메일 인증 설정을 확인하고 Android 가입 UX를 확정합니다. 전달받은 Email Provider·ES256·이메일 보안·최소 비밀번호·기본 SMTP 상태는 사전 정보이며 이번에 재확인하지 않았습니다.
 2. 테스트용 A/B 계정으로 SDK 로그인하고 정상·만료·변조·타 프로젝트 토큰과 익명 사용자에 대한 실제 Auth 응답을 확인합니다. 오류 코드 형식이 위 처리와 맞는지 확인합니다.

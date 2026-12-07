@@ -1,5 +1,7 @@
 # 개인화 추천 구현 및 검증 보고서 — Backend 6단계
 
+> **과거 시점의 기록(6단계).** 아래 수치와 "Android 미연동", "운영 종단 검증 미실행"은 작성 당시 상태다. 이후의 Android 연동·운영 배포는 [`deployment-record.md`](deployment-record.md), 최신 테스트 결과는 [`test-results.md`](test-results.md)를 본다. 사용자 대상 추천 품질 Evaluation은 이후에도 실시하지 않았다.
+
 추천 API([`recommendations-api.md`](recommendations-api.md))의 구현 구조와 검증 결과를 기록한다. 이전 단계의 검증 기록([`likes-implementation-report.md`](likes-implementation-report.md), [`cold-start-verification.md`](cold-start-verification.md), [`ai-embedding-*-verification.md`](ai-embedding-integration.md))은 그대로 유지하며, 이 문서의 수치는 6단계에서 새로 얻은 것이다. 저장소 밖의 검증 도구와 결과 파일은 저장소에 넣지 않았고 아래에는 집계 결과만 적는다.
 
 ## 1. 구현 구조
