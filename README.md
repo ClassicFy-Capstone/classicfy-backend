@@ -2,6 +2,7 @@
 
 ClassicFy는 같은 클래식 작품의 여러 연주를 짧은 구간으로 비교해 듣고, 사용자의 연주 취향에 가까운 연주를 찾아 주는 캡스톤디자인 서비스입니다. 이 저장소는 그 가운데 **FastAPI Backend와 Supabase PostgreSQL**(스키마, 음악 데이터 적재·검증)을 관리합니다.
 
+
 ## 저장소와 연동 구조
 
 | 저장소 | 역할 |
@@ -22,9 +23,11 @@ AI 서버: 시대별 64차원 사용자 임베딩 계산 → Backend가 검증 �
 
 Android는 DB에 직접 접속하지 않습니다. AI 서버는 Backend가 보낸 데이터만 사용하며 DB를 읽거나 쓰지 않습니다.
 
+
 ## 서버 아키텍처
 
 <img width="2000" height="1100" alt="classicfy_server_architecture" src="https://github.com/user-attachments/assets/5b11e594-4f8c-4189-92eb-38ea3b984a03" />
+
 
 ## 구현 기능
 
@@ -51,6 +54,7 @@ Android는 DB에 직접 접속하지 않습니다. AI 서버는 Backend가 보�
 
 이전 문항은 기존 사용자의 선택 복원에만 사용합니다.
 
+
 ## 구현하지 않은 것
 
 - 추천 결과 이력, 만족·불만족 피드백, Re-ranking, 앱 내부 Evaluation
@@ -60,9 +64,11 @@ Android는 DB에 직접 접속하지 않습니다. AI 서버는 Backend가 보�
 - 검색의 한국어 별칭, 오타 교정, 자동완성
 - DB connection pool, 애플리케이션 수준 요청 제한, 다중 Worker·다중 인스턴스 지원
 
+
 ## 데이터
 
 작곡가 16명, 연주자 49명, 작품 479개, 연주 4,120개입니다(검색에는 연주가 있는 작품 471개만 나옵니다). 원본 연주 5,082개 중 YouTube 자동 매칭을 통과한 `matched_auto`만 적재합니다. 출처와 라이선스는 [data-and-licenses.md](docs/data-and-licenses.md)를 확인하세요. 프로젝트 자체의 LICENSE는 아직 정하지 않았습니다.
+
 
 ## 디렉터리 구조
 
@@ -83,6 +89,7 @@ scripts/backfill/    기존 사용자 eraKeyword 계산
 data/import/         적재용 CSV
 docs/                API 문서, 검증·배포 기록, 참고 자료(reference/)
 ```
+
 
 ## 설치와 실행
 
@@ -106,6 +113,7 @@ python3.12 -m venv .venv
 
 Swagger UI: <http://127.0.0.1:8000/docs> · OpenAPI JSON: <http://127.0.0.1:8000/openapi.json>
 
+
 ### 환경 변수
 
 이름은 [`.env.example`](.env.example)에 있습니다. Settings는 `.env`를 자동으로 읽지 않으므로 실행 환경에 직접 설정합니다. 실제 값은 저장소·로그·문서에 남기지 않습니다.
@@ -119,6 +127,7 @@ Swagger UI: <http://127.0.0.1:8000/docs> · OpenAPI JSON: <http://127.0.0.1:8000
 | `CLASSICFY_AI_*` | 선택. debounce·timeout·재시도·동시성 조정 |
 
 설정이 없어도 `/health`는 동작합니다. AI 서버를 연결할 때는 **Uvicorn Worker 1개**를 전제로 합니다.
+
 
 ## 테스트
 
@@ -152,6 +161,7 @@ DB가 준비된 뒤(`docker exec classicfy-test-db pg_isready`) 실행하고, SQ
 
 **최신 결과**는 [test-results.md](docs/test-results.md)에 있습니다.
 
+
 ## 데이터 적재·Migration·backfill
 
 실제 DB에 접속하는 명령은 **별도로 승인된 작업에서만** 실행합니다.
@@ -161,6 +171,7 @@ DB가 준비된 뒤(`docker exec classicfy-test-db pg_isready`) 실행하고, SQ
 3. 특징값 적재: [performance-features.md](docs/performance-features.md)
 4. 적재 검증: [scripts/validate/README.md](scripts/validate/README.md)
 5. 기존 사용자 키워드 backfill: [era-keyword.md](docs/era-keyword.md) 5절 (기본은 dry-run)
+
 
 ## 검증 상태
 
@@ -174,9 +185,11 @@ DB가 준비된 뒤(`docker exec classicfy-test-db pg_isready`) 실행하고, SQ
 
 Android의 최종 정리 [PR #14](https://github.com/ClassicFy-Capstone/classicfy-android/pull/14)는 2026-12-08 기준 병합 전입니다.
 
+
 ## 운영 배포
 
 2026-12-06에 `584bfe8`을 AWS EC2에 배포하고 Migration, 특징값 4,120행 적재, 키워드 backfill을 수행했습니다. 이력은 [deployment-record.md](docs/deployment-record.md)에 있으며, 문서의 내용은 기록 시점 기준입니다.
+
 
 ## 알려진 한계와 향후 개선
 
@@ -185,6 +198,7 @@ Android의 최종 정리 [PR #14](https://github.com/ClassicFy-Capstone/classicf
 - 첫 입력 직후 키워드가 잠시 비어 있을 수 있고, 연주에 따라 키워드가 모두 null일 수 있습니다.
 - DB 백업의 실제 복원 시험, 부하 시험, 운영 중 AI 장애 시험을 하지 않았습니다.
 - 추천 품질 Evaluation과 connection pool 등 성능 개선은 후속 과제입니다.
+
 
 ## 과거 검증 기록
 
