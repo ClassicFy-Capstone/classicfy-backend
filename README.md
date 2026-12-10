@@ -22,6 +22,10 @@ AI 서버: 시대별 64차원 사용자 임베딩 계산 → Backend가 검증 �
 
 Android는 DB에 직접 접속하지 않습니다. AI 서버는 Backend가 보낸 데이터만 사용하며 DB를 읽거나 쓰지 않습니다.
 
+## 서버 아키텍처
+
+![ClassicFy 서버 아키텍처](architecture/classicfy_server_architecture.png)
+
 ## 구현 기능
 
 | 기능 | 내용 | 문서 |
