@@ -148,7 +148,7 @@ Content-Type: application/json
 - 이전 후보의 키워드가 3개보다 적어도(예: `performance_5755`, `performance_206`은 0개) 기존 규칙대로 그대로 계산한다(강제로 채우지 않음).
 - 두 후보 집합 12개 연주는 모두 카탈로그 적재 대상(`matched_auto`)이어야 하며 `scripts/load/catalog.py`의 `COLD_START_IDS`와 `scripts/validate/catalog_post_load.sql`로 확인한다.
 - 이전 문항에는 실제 운영에 제공된 적이 있는 문항만 둔다. 운영에 배포되지 않은 문항을 다시 바꿀 때는 현재 문항만 고친다.
-- **배포 상태**: 현재 문항은 아직 운영 Backend에 배포되지 않았다. 운영 Backend는 배포 전까지 이전 문항을 제공한다.
+- **배포 상태**: 현재 문항은 2026-12-06에 `584bfe8`과 함께 운영 Backend에 배포되었다([`deployment-record.md`](deployment-record.md)). 따라서 위 이전 문항은 운영에 제공된 적이 있는 복원 전용 문항이다.
 
 문항 ID는 GET 응답으로도 제공하므로 클라이언트에 하드코딩하지 않는 편을 권한다. 재생 정보(영상, 구간, 연주자)는 기존 Catalog API(`GET /api/v1/performances/{performanceID}`, [`catalog-api.md`](catalog-api.md))를 쓴다. Android의 과거 기록에 있던 `atepp_` 접두 ID는 Backend ID가 아니며 Backend는 위 `performance_`·`composition_` ID만 받는다.
 

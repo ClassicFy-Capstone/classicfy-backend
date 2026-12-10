@@ -149,7 +149,7 @@ Authorization: Bearer <ACCESS_TOKEN>
 
 ## 8. Android 연동 계약
 
-이 절은 Backend가 보장하는 데이터 계약과 팀이 정한 화면 구성 규칙을 정리한 것이다. **Android 코드는 이 저장소에서 구현·테스트하지 않았다.** 화면 구성은 응답 필드를 클라이언트에서 조합하는 규칙이며 Backend는 스타일 그룹을 만들지 않는다.
+이 절은 Backend가 보장하는 데이터 계약과 팀이 정한 화면 구성 규칙을 정리한 것이다. 본문은 6단계(Android 연동 전) 작성 기준이다. 이후 Android가 연동되어 2026-12-06에 실기기 사용을 서버 기록으로 대조했다([`deployment-record.md`](deployment-record.md) 6절). 아래 화면 규칙·ID 매핑이 앱에 그대로 구현되었는지는 [Android 저장소](https://github.com/ClassicFy-Capstone/classicfy-android)를 기준으로 하며 여기서 확인하지 않았다. **Android 코드는 이 저장소에서 구현·테스트하지 않았다.** 화면 구성은 응답 필드를 클라이언트에서 조합하는 규칙이며 Backend는 스타일 그룹을 만들지 않는다.
 
 ### 일반 작품 진입
 

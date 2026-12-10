@@ -20,7 +20,7 @@
 **실행 (Windows PowerShell).** 저장소 루트에서 실행합니다. 접속 문자열은 화면에 보이지 않게 입력합니다.
 
 ```powershell
-cd C:\Users\krghu\Projects\classicfy-backend
+# 저장소를 clone한 폴더에서 실행
 $s = Read-Host "CLASSICFY_DATABASE_URL" -AsSecureString
 $env:CLASSICFY_DATABASE_URL = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))
 .\.venv\Scripts\python.exe scripts\validate\verify_catalog_readonly.py --expected-compositions 479 --expected-performances 4120 | Tee-Object $env:TEMP\verify_result.txt

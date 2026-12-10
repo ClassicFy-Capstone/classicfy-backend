@@ -1,40 +1,189 @@
 # ClassicFy Backend & Database
 
-Supabase PostgreSQL의 음악 카탈로그와 FastAPI 조회 서버를 관리합니다. 초기 스키마 생성과 카탈로그 적재·검증이 완료되었습니다. 현재 DB 카탈로그는 작곡가 16개, 연주자 49개, 작품 479개, 자동 매칭된 연주 4,120개입니다. 원본 연주 5,082개 중 `matched_auto`만 적재했습니다.
+ClassicFy는 같은 클래식 작품의 여러 연주를 짧은 구간으로 비교해 듣고, 사용자의 연주 취향에 가까운 연주를 찾아 주는 캡스톤디자인 서비스입니다. 이 저장소는 그 가운데 **FastAPI Backend와 Supabase PostgreSQL**(스키마, 음악 데이터 적재·검증)을 관리합니다.
 
-`src/classicfy_backend/`에는 Supabase Auth 인증, 설정, 읽기·쓰기 DB 연결, SQL Repository, 응답 모델, 라우터가 있습니다. 카탈로그 조회, 사용자 프로필 초기화·조회·닉네임 수정, 좋아요 등록·취소·전체 목록 API와 시대별 A/B Cold Start 상태 조회·선택 제출 API, 작품별 개인화 연주 추천 API(`GET /api/v1/compositions/{compositionID}/recommendations`)를 제공합니다. 좋아요의 실제 변경과 A/B 최초 완료에만 requestVersion을 증가시킵니다. `scripts/load/`는 기존 적재 코드이며 API 실행에 사용하지 않습니다. `tests/`에는 Mock Auth 기반 API 계약 테스트와 격리된 PostgreSQL용 SQL·RLS 테스트가 있습니다.
+## 저장소와 연동 구조
 
-## 로컬 실행
+| 저장소 | 역할 |
+| --- | --- |
+| [classicfy-android](https://github.com/ClassicFy-Capstone/classicfy-android) | 앱 화면, 로그인, YouTube 구간 재생 |
+| [classicfy-backend](https://github.com/ClassicFy-Capstone/classicfy-backend) | API, DB, 취향 상태 관리, 추천 순위 (이 저장소) |
+| [classicfy-ai](https://github.com/ClassicFy-Capstone/classicfy-ai) | 연주 임베딩·특징 데이터, 시대별 사용자 임베딩 계산 |
 
-Python 3.12가 필요합니다. 개발 환경에서 다음을 실행합니다.
-
-```bash
-python -m venv .venv
-.venv/bin/python -m pip install -e '.[test]'
+```
+Android ──로그인──▶ Supabase Auth
+   │  Bearer Access Token
+   ▼
+FastAPI Backend ──SQL──▶ Supabase PostgreSQL (pgvector)
+   │  취향이 바뀌면 비동기 요청
+   ▼
+AI 서버: 시대별 64차원 사용자 임베딩 계산 → Backend가 검증 후 저장
 ```
 
-서버 측 환경 변수 `CLASSICFY_DATABASE_URL`에 **PostgreSQL 접속 문자열**, `CLASSICFY_SUPABASE_URL`에 프로젝트 HTTPS 원점 URL, `CLASSICFY_SUPABASE_PUBLISHABLE_KEY`에 Publishable Key를 설정합니다. `.env.example`에는 비밀 값이 없습니다. 실제 `.env`는 Git에서 제외되며 Settings가 자동으로 읽지 않으므로 실행 환경에 변수를 주입합니다. Supabase `service_role` JWT 키는 PostgreSQL 접속 문자열이 아니며 인증 구현에 관리자 키가 필요하지 않습니다. 운영 DB 연결은 별도 승인된 작업에서만 수행합니다.
+Android는 DB에 직접 접속하지 않습니다. AI 서버는 Backend가 보낸 데이터만 사용하며 DB를 읽거나 쓰지 않습니다.
+
+## 구현 기능
+
+| 기능 | 내용 | 문서 |
+| --- | --- | --- |
+| 인증·프로필 | Supabase Auth 검증(익명 차단), 프로필 초기화·조회·닉네임 수정 | [auth-api.md](docs/auth-api.md) |
+| 카탈로그·검색 | 작품 검색·상세, 작품별 연주, 연주 상세. 시대 필터, 관련도 정렬, `K 331`·`Op27`·`BWV846` 같은 작품번호 표기 차이 허용 | [catalog-api.md](docs/catalog-api.md) |
+| 좋아요 | 등록·취소·전체 목록. 실제 변경일 때만 `requestVersion` 증가 | [likes-api.md](docs/likes-api.md) |
+| Cold Start | 시대별 A/B 비교 1문항으로 초기 취향 저장, 선택 연주 복원 | [cold-start-api.md](docs/cold-start-api.md) |
+| 사용자 임베딩 | 취향 변경 후 AI 서버 계산을 예약(debounce·재시도·버전 확인)하여 시대별 64차원 벡터 저장 | [ai-embedding-integration.md](docs/ai-embedding-integration.md) |
+| 개인화 추천 | `GET /api/v1/compositions/{compositionID}/recommendations`. 작품의 연주 전체를 코사인 유사도 순으로 정렬 | [recommendations-api.md](docs/recommendations-api.md) |
+| 연주 특징값 5개 | `tempo`, `dynamics`, `rubato`, `articulation`, `pedaling`(-1~1)과 연주 키워드를 응답에 포함 | [performance-features.md](docs/performance-features.md) |
+| 시대별 취향 키워드 | 특징값 부호로 계산한 `eraKeyword`를 프로필에 저장. 추천 순위에는 사용하지 않음 | [era-keyword.md](docs/era-keyword.md) |
+
+`GET /health`만 인증 없이 접근합니다. 전체 요청·응답 형식은 실행 후 Swagger UI에서 볼 수 있습니다.
+
+**현재 Cold Start 문항** (2026-12-06 운영 배포)
+
+| 시대 | 작품 | A / B |
+| --- | --- | --- |
+| `baroque` | `composition_555` | `performance_2686` / `performance_2689` |
+| `classical_transition` | `composition_1190` | `performance_6523` / `performance_6539` |
+| `romantic_impressionist` | `composition_274` | `performance_1391` / `performance_1392` |
+
+이전 문항은 기존 사용자의 선택 복원에만 사용합니다.
+
+## 구현하지 않은 것
+
+- 추천 결과 이력, 만족·불만족 피드백, Re-ranking, 앱 내부 Evaluation
+- 추천 Top-N·페이지네이션, 좋아요한 연주 제외, 시대 간 추천
+- 탐색 기록 API (`user_explored_work` 테이블만 존재)
+- A/B 선택 변경·초기화, 계정 삭제 API
+- 검색의 한국어 별칭, 오타 교정, 자동완성
+- DB connection pool, 애플리케이션 수준 요청 제한, 다중 Worker·다중 인스턴스 지원
+
+## 데이터
+
+작곡가 16명, 연주자 49명, 작품 479개, 연주 4,120개입니다(검색에는 연주가 있는 작품 471개만 나옵니다). 원본 연주 5,082개 중 YouTube 자동 매칭을 통과한 `matched_auto`만 적재합니다. 출처와 라이선스는 [data-and-licenses.md](docs/data-and-licenses.md)를 확인하세요. 프로젝트 자체의 LICENSE는 아직 정하지 않았습니다.
+
+## 디렉터리 구조
+
+```
+src/classicfy_backend/
+  main.py            앱, Router 등록, 예외 처리, Scheduler 수명
+  auth.py config.py db.py
+  routers/           HTTP 엔드포인트
+  schemas/           요청·응답·AI 계약 모델
+  repositories/      SQL
+  services/          AI 호출, 임베딩 Scheduler, 순위 계산
+  cold_start_questions.py  eras.py  performance_features.py  era_taste.py
+tests/               Mock 기반 계약 테스트, 격리 PostgreSQL 테스트
+supabase/migrations/ SQL Migration
+scripts/load/        카탈로그·특징값 적재
+scripts/validate/    적재 검증
+scripts/backfill/    기존 사용자 eraKeyword 계산
+data/import/         적재용 CSV
+docs/                API 문서, 검증·배포 기록, 참고 자료(reference/)
+```
+
+## 설치와 실행
+
+Python 3.12가 필요합니다.
+
+Windows PowerShell:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[test]"
+.\.venv\Scripts\python.exe -m uvicorn classicfy_backend.main:app --host 127.0.0.1 --port 8000
+```
+
+Linux·macOS:
 
 ```bash
-.venv/bin/uvicorn classicfy_backend.main:app --host 127.0.0.1 --port 8000
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -e '.[test]'
+.venv/bin/python -m uvicorn classicfy_backend.main:app --host 127.0.0.1 --port 8000
 ```
 
 Swagger UI: <http://127.0.0.1:8000/docs> · OpenAPI JSON: <http://127.0.0.1:8000/openapi.json>
 
-선택 환경 변수 `CLASSICFY_AI_SERVER_URL`을 설정하면 좋아요의 실제 변경이나 A/B 최초 완료 후 AI 서버의 시대별 사용자 Embedding 계산이 예약됩니다(미설정 시 비활성). 단일 Uvicorn Worker 전제이며 자세한 내용은 `docs/ai-embedding-integration.md`를 참고하세요.
+### 환경 변수
 
-설정이 없어도 `GET /health`는 동작합니다. 나머지 API는 `Authorization: Bearer <ACCESS_TOKEN>`을 요구하며 Supabase Auth 서버의 사용자 조회로 매 요청을 검증합니다. 인증 성공 후 DB 설정 또는 연결이 없으면 503을 반환합니다. DB 역할에는 카탈로그·프로필 조회 및 프로필 생성·닉네임 수정 권한이 필요합니다. 현재 DB 접속 방식은 개발 검증용이며 배포 전 최소 권한 DB 역할을 별도로 확정해야 합니다.
+이름은 [`.env.example`](.env.example)에 있습니다. Settings는 `.env`를 자동으로 읽지 않으므로 실행 환경에 직접 설정합니다. 실제 값은 저장소·로그·문서에 남기지 않습니다.
+
+| 변수 | 용도 |
+| --- | --- |
+| `CLASSICFY_DATABASE_URL` | PostgreSQL 접속 문자열 |
+| `CLASSICFY_SUPABASE_URL` | Supabase 프로젝트 HTTPS 원점 URL |
+| `CLASSICFY_SUPABASE_PUBLISHABLE_KEY` | Publishable Key (`service_role`·관리자 키 사용 금지) |
+| `CLASSICFY_AI_SERVER_URL` | 선택. 설정하지 않으면 AI 계산 비활성 |
+| `CLASSICFY_AI_*` | 선택. debounce·timeout·재시도·동시성 조정 |
+
+설정이 없어도 `/health`는 동작합니다. AI 서버를 연결할 때는 **Uvicorn Worker 1개**를 전제로 합니다.
 
 ## 테스트
 
-```bash
-.venv/bin/python -m pytest -q
+설정 없이 실행하면 Mock Auth·Mock AI 테스트만 실행하고 SQL 테스트는 건너뜁니다. SQL 테스트에는 **폐기 가능한 전용 로컬 PostgreSQL(pgvector)** 이 필요합니다. 테스트가 테이블과 역할을 만들고 지우므로 운영 DB나 데이터가 있는 DB를 지정하지 마세요. 접속 대상은 루프백 주소의 `*_test` DB만 허용됩니다. 같은 DB에 병렬 pytest를 실행하지 않습니다.
+
+Windows PowerShell:
+
+```powershell
+docker run --detach --rm --name classicfy-test-db -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=classicfy_test -p 127.0.0.1:55433:5432 pgvector/pgvector:0.8.7-pg16-trixie
 ```
 
-기본 실행은 운영 자격 증명 없이 Mock Auth 계약 테스트를 실행하고 SQL 테스트는 건너뜁니다. SQL 테스트는 **pgvector를 사용할 수 있는 폐기 가능한 로컬 PostgreSQL DB**를 준비한 뒤 `CLASSICFY_TEST_DATABASE_URL`에 루프백 주소의 `*_test` DB 접속 문자열을 지정하여 실행합니다. 카탈로그 테스트는 초기 마이그레이션에서 네 테이블 정의를 가져옵니다. 프로필 테스트는 로컬 Auth 테이블·함수·역할을 준비하고 초기 마이그레이션 전체를 그대로 실행하여 8개 테이블과 정책을 검증합니다. 테스트가 테이블·역할을 생성·삭제하므로 전용 빈 DB 및 전용 PostgreSQL 인스턴스에서만 실행하세요. 운영 CSV를 적재하거나 실제 Supabase Auth를 호출하지 않습니다.
+```powershell
+$env:CLASSICFY_TEST_DATABASE_URL = "postgresql://postgres@127.0.0.1:55433/classicfy_test"
+```
 
-좋아요 SQL 테스트는 기존 프로필 DB fixture의 안전 검사와 전체 마이그레이션·Auth 역할 생성·정리를 재사용합니다. 같은 테스트 DB에 병렬 pytest 프로세스/xdist를 실행하지 마세요. 동시성 테스트 내부에서는 각 요청이 별도 연결을 사용합니다. Backend DB 역할에는 좋아요 조회·추가·삭제, 프로필 버전 수정 및 시대 Embedding 삭제 권한도 필요합니다. 기존 Migration/RLS는 변경하지 않습니다.
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q -rs
+```
 
-Windows PowerShell에서는 기존 가상환경으로 `.\.venv\Scripts\python.exe -m pytest -q -rs`를 실행할 수 있습니다. 패키지 재설치는 필요하지 않습니다.
+```powershell
+docker stop classicfy-test-db
+```
 
-API 요청·응답, 오류, 검색 규칙과 Android 연동 지침은 [카탈로그 API 문서](docs/catalog-api.md), [인증·프로필 API 문서](docs/auth-api.md), [좋아요 API 문서](docs/likes-api.md), [Cold Start API 문서](docs/cold-start-api.md), [추천 API 문서](docs/recommendations-api.md)를 참고하세요. 3단계 검증 결과와 미검증 항목은 [구현 보고서](docs/likes-implementation-report.md)에, Cold Start의 구현과 검증 결과는 [Cold Start 검증 보고서](docs/cold-start-verification.md)에, 추천 API의 구현·자동화 테스트(744개)·실제 카탈로그 읽기 전용 검증 결과와 미검증 범위는 [추천 검증 보고서](docs/recommendations-verification.md)에 기록합니다. 추천 API는 저장된 임베딩으로 즉시 응답하며 조건에 따라 AI 임베딩 갱신을 비동기로 예약할 수 있습니다(실제 사용자 추천 품질 평가와 Android 연동은 미실행). 격리 DB 재현 명령도 인증 문서에 있습니다. 기존 DB 적재 절차는 [적재 문서](scripts/load/README.md)에 있습니다.
+Linux·macOS (컨테이너 명령은 같습니다):
+
+```bash
+CLASSICFY_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55433/classicfy_test .venv/bin/python -m pytest -q -rs
+```
+
+DB가 준비된 뒤(`docker exec classicfy-test-db pg_isready`) 실행하고, SQL 테스트가 skip되지 않았는지 확인합니다.
+
+**최신 결과**는 [test-results.md](docs/test-results.md)에 있습니다.
+
+## 데이터 적재·Migration·backfill
+
+실제 DB에 접속하는 명령은 **별도로 승인된 작업에서만** 실행합니다.
+
+1. Migration: `supabase/migrations/`의 SQL을 파일명 순서로 적용합니다. 초기 Migration은 Supabase 환경(`auth` 스키마, `extensions.vector`)을 전제로 합니다. 적용한 파일은 고치지 않고 후속 Migration으로 변경합니다.
+2. 카탈로그 적재: [scripts/load/README.md](scripts/load/README.md) (기본은 DB에 접속하지 않는 dry-run)
+3. 특징값 적재: [performance-features.md](docs/performance-features.md)
+4. 적재 검증: [scripts/validate/README.md](scripts/validate/README.md)
+5. 기존 사용자 키워드 backfill: [era-keyword.md](docs/era-keyword.md) 5절 (기본은 dry-run)
+
+## 검증 상태
+
+세 가지는 서로 다른 검증입니다.
+
+| 구분 | 상태 |
+| --- | --- |
+| 자동화 테스트 (Mock Auth·AI, 격리 PostgreSQL) | [test-results.md](docs/test-results.md) |
+| 실제 서비스 연동 (Android 실기기 + 운영 Backend) | 2026-12-06에 Cold Start, 좋아요, 추천, 임베딩 저장, 키워드를 서버 기록으로 확인. 범위와 한계는 [deployment-record.md](docs/deployment-record.md) 6절 |
+| 사용자 대상 추천 품질 Evaluation | **실시하지 않음** |
+
+Android의 최종 정리 [PR #14](https://github.com/ClassicFy-Capstone/classicfy-android/pull/14)는 2026-12-08 기준 병합 전입니다.
+
+## 운영 배포
+
+2026-12-06에 `584bfe8`을 AWS EC2에 배포하고 Migration, 특징값 4,120행 적재, 키워드 backfill을 수행했습니다. 이력은 [deployment-record.md](docs/deployment-record.md)에 있으며, 문서의 내용은 기록 시점 기준입니다.
+
+## 알려진 한계와 향후 개선
+
+- 운영 DB를 `postgres` 역할(`BYPASSRLS`)로 접속합니다. 최소 권한 전용 DB 역할로 바꿔야 합니다.
+- AI 계산 대기열이 메모리에만 있고 계산 완료 버전을 DB에 저장하지 않습니다.
+- 첫 입력 직후 키워드가 잠시 비어 있을 수 있고, 연주에 따라 키워드가 모두 null일 수 있습니다.
+- DB 백업의 실제 복원 시험, 부하 시험, 운영 중 AI 장애 시험을 하지 않았습니다.
+- 추천 품질 Evaluation과 connection pool 등 성능 개선은 후속 과제입니다.
+
+## 과거 검증 기록
+
+각 문서의 수치는 작성 당시의 코드와 환경 기준이며 현재 상태를 뜻하지 않습니다.
+
+[인증](docs/auth-implementation-report.md) · [좋아요](docs/likes-implementation-report.md) · [AI 연동(Supabase + Mock AI)](docs/ai-embedding-supabase-verification.md) · [AI 연동(실제 AI 서버)](docs/ai-embedding-real-server-verification.md) · [Cold Start](docs/cold-start-verification.md) · [추천](docs/recommendations-verification.md) · [초기 DB 계획](docs/db-setup-plan.md)

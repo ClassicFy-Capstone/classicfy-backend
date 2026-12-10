@@ -79,6 +79,8 @@ Migration은 만들지 않습니다. 값은 `performance_feature_complete_check`
 
 ## 운영 반영 순서 (각 단계 별도 승인)
 
+> 이 순서에 따라 2026-12-06에 백업, Migration, 특징값 4,120행 적재, `584bfe8` 배포, 키워드 backfill을 수행했습니다. 단계별 결과와 검증 범위는 [`deployment-record.md`](deployment-record.md)에 있습니다. 아래는 새 환경에 반영할 때의 절차입니다.
+
 1. 실제로 복구할 수 있는 운영 DB 및 Backend 백업.
 2. Migration `20261205000000_performance_features.sql` 적용 (NULL 허용 컬럼 추가).
    새 Backend 코드는 이 컬럼을 SELECT하므로 **Migration을 코드 배포보다 먼저** 적용해야 합니다.
@@ -102,7 +104,8 @@ Migration은 만들지 않습니다. 값은 `performance_feature_complete_check`
 - 부호값 집계(`era_taste.sign_vector` → `era_keywords`) 결과가 연주 키워드와 4,120행 모두 일치
 
 이미 다른 특징값이 적재된 DB에서는 `--apply`가 덮어쓰지 않고 중단합니다(이전 데이터셋을
-적재한 환경은 컬럼을 NULL로 되돌린 뒤 적재해야 합니다). 운영 DB에는 아직 적재 전입니다.
+적재한 환경은 컬럼을 NULL로 되돌린 뒤 적재해야 합니다). 이 로컬 검증 시점(2026-12-05)에는 운영
+DB 적재 전이었고, 운영 적재는 2026-12-06에 수행했습니다([`deployment-record.md`](deployment-record.md) 4절).
 
 ## 이전 데이터셋 기준 로컬 검증 (2026-12-05, 기록용)
 

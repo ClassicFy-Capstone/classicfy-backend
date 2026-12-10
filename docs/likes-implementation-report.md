@@ -8,7 +8,7 @@
 
 ## 시작 환경과 범위
 
-저장소는 `C:\Users\krghu\Projects\classicfy-backend`, 작업 브랜치는 `feat/likes-request-version`, HEAD는 `4c630051649beb69b8e1e8eaacbaa4bfb6c3336f`였습니다. 시작 working tree는 clean이며 로컬 `origin/main`과 ahead/behind 모두 0이었습니다. `.venv`는 Python 3.12.10입니다. Git fetch·브랜치 전환은 하지 않았습니다.
+저장소는 로컬 `classicfy-backend` clone, 작업 브랜치는 `feat/likes-request-version`, HEAD는 `4c630051649beb69b8e1e8eaacbaa4bfb6c3336f`였습니다. 시작 working tree는 clean이며 로컬 `origin/main`과 ahead/behind 모두 0이었습니다. `.venv`는 Python 3.12.10입니다. Git fetch·브랜치 전환은 하지 않았습니다.
 
 AGENTS.md, 기존 migration, 인증·DB·카탈로그·프로필 코드, 테스트, README, API 및 설계 문서를 확인했습니다. `docs/auth-api.md`의 시대 순서는 요청의 Python 인덱스와 일치합니다. 구현을 막는 명세 충돌은 발견하지 못했습니다. 과거 계획/개발 상태 문구는 수정하지 않았습니다. 실제 Supabase 스키마나 적재 건수는 재조회하지 않았습니다.
 

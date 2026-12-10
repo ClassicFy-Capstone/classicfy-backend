@@ -53,7 +53,7 @@ Authorization: Bearer <ACCESS_TOKEN>
 
 실제 삭제가 발생한 미완료 시대에서는 인증 사용자의 남은 좋아요 전체에 대해 Performance와 Composition의 시대를 함께 검사합니다. NULL·미지원 코드·시대 불일치가 하나라도 있으면 500이며, 좋아요 삭제와 버전 증가를 포함한 전체 트랜잭션을 rollback합니다. 문제 행을 제외하거나 자동 수정하지 않습니다. 다른 사용자의 비정상 좋아요는 이 검사에 포함하지 않습니다. 중복 취소와 Cold Start 완료 시대 취소에서는 이 추가 검사를 수행하지 않습니다.
 
-시대 배열 매핑은 현재 저장소 명세와 요청을 따릅니다. 외부 팀 전체의 실제 배열 순서 합의는 아직 독립 확인되지 않았으며 CHECK-01로 남아 있습니다. 테스트 통과만으로 팀 간 계약 일치를 확정하지 않습니다.
+시대 배열 매핑은 현재 저장소 명세를 따릅니다. 배열 순서와 값 의미(0=미완료, 1=완료)는 2026-11-30에 팀 합의가 확인되었습니다(CHECK-01 완료, [`likes-implementation-report.md`](likes-implementation-report.md)).
 
 ## 전체 목록
 
@@ -120,4 +120,4 @@ Android는 PUT의 201·200 모두를 성공으로 처리하고 `isLiked`로 해�
 
 HTTP 멱등성은 서로 반대되는 PUT·DELETE의 처리 순서까지 보장하지 않습니다. 응답을 받지 못했더라도 서버에서 이미 commit했을 가능성이 있습니다. 네트워크 오류나 응답 순서 불일치로 상태가 불확실하면 `GET /api/v1/users/me/likes`로 다시 동기화합니다. 이 대응을 위해 일반 Likes 응답에 requestVersion을 추가하지 않습니다.
 
-이번 단계는 A/B 완료 API, AI HTTP 호출, Embedding 계산·저장, debounce·재시도 background 작업, 키워드 계산, 추천·Re-ranking, Android 코드 수정, AWS 배포를 포함하지 않습니다. 실제 Supabase 연결·운영 마이그레이션도 수행하지 않았습니다.
+**3단계 작성 당시의 범위 기록:** 3단계는 A/B 완료 API, AI HTTP 호출, Embedding 계산·저장, debounce·재시도 background 작업, 키워드 계산, 추천·Re-ranking, Android 코드 수정, AWS 배포를 포함하지 않았습니다. 이후 단계에서 A/B 완료 API([`cold-start-api.md`](cold-start-api.md)), AI 연동([`ai-embedding-integration.md`](ai-embedding-integration.md)), 추천([`recommendations-api.md`](recommendations-api.md)), 키워드([`era-keyword.md`](era-keyword.md))를 구현했고 운영에 배포했습니다([`deployment-record.md`](deployment-record.md)). Re-ranking은 구현하지 않았습니다.
