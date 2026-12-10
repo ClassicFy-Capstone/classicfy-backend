@@ -26,7 +26,7 @@ Android는 DB에 직접 접속하지 않습니다. AI 서버는 Backend가 보�
 
 ## 서버 아키텍처
 
-<img width="2000" height="1100" alt="classicfy_server_architecture" src="https://github.com/user-attachments/assets/5b11e594-4f8c-4189-92eb-38ea3b984a03" />
+<img width="2000" height="1040" alt="classicfy_server_architecture" src="https://github.com/user-attachments/assets/d68a5dca-350f-434a-aa8b-c8c58d720b64" />
 
 
 ## 구현 기능
